@@ -24,6 +24,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { MAX_SHOT_BYTES, RESPONSIVE_WIDTHS, RULES, VIEWPORTS, compactJson, compactReport, diagnose, explainRule, extract, launch, viewportFor } from './diagnose.mjs';
 import { brandTheme, checkTypeface } from './brand.mjs';
+import { fontLoaded, loadFontCss } from './fonts.mjs';
 import { WEB_URL, boardUrl, browseComponents, componentUrl, getComponent, getPattern, listPatterns, loadRegistry, loadTaxonomy, loadToneRefs, previewPath, stagePath, suggestForSections, suggestSwaps } from './catalog.mjs';
 import { usageFor } from './add.mjs';
 import { checkConsistency, formatConsistencyText } from './consistency.mjs';
@@ -33,6 +34,7 @@ import * as sys from './system.mjs';
 import { pickTone, toneUrl } from './tone.mjs';
 import { registerWidgets, widgetMeta, withWidget } from './apps/apps.mjs';
 import { brandCandidates } from './colors.mjs';
+import { compareSection, showSections } from './sections.mjs';
 import { STEPS } from '../../data/taxonomy/axes.mjs';
 import { readFirstScreen } from './tone-capture.mjs';
 
@@ -231,10 +233,7 @@ export async function renderStage(browser, id, look, width, { fontCss = [] } = {
   try {
     await page.goto(`${pathToFileURL(stagePath()).href}?only=${encodeURIComponent(id)}&look=${encodeURIComponent(JSON.stringify(look))}`);
     await page.waitForSelector(`[data-registry-id="${id}"]`, { timeout: 15000 });
-    for (const css of fontCss) {
-      if (/^https?:\/\//i.test(css)) await page.addStyleTag({ url: css });
-      else await page.addStyleTag({ content: readFileSync(css, 'utf8') });
-    }
+    await loadFontCss(page, fontCss);
     await page.waitForTimeout(1400);
     const font = await fontLoaded(page, look?.tokens?.['--font']);
     return { image: await page.screenshot({ type: 'jpeg', quality: 80 }), font };
@@ -243,28 +242,6 @@ export async function renderStage(browser, id, look, width, { fontCss = [] } = {
   }
 }
 
-// Whether the first face of a font stack drew on the page: the face is known to document.fonts and loaded, or installed
-// on the machine (a canvas width test against two generic fallbacks).
-export async function fontLoaded(page, stack) {
-  const first = String(stack || '').split(',')[0].trim().replace(/^["']|["']$/g, '');
-  if (!first) return { family: null, loaded: false };
-  const loaded = await page.evaluate(async (family) => {
-    await document.fonts.ready;
-    const q = `16px "${family}"`;
-    try {
-      await document.fonts.load(q, 'Aa\uAC00');
-    } catch {}
-    const faces = [...document.fonts].filter((f) => f.family.replace(/["']/g, '') === family);
-    if (faces.some((f) => f.status === 'loaded')) return true;
-    const ctx = document.createElement('canvas').getContext('2d');
-    const width = (font) => {
-      ctx.font = font;
-      return ctx.measureText('Hamburgefonstiv 0123 \uAC00\uB098').width;
-    };
-    return ['serif', 'monospace'].every((g) => width(`32px "${family}", ${g}`) !== width(`32px ${g}`));
-  }, first);
-  return { family: first, loaded };
-}
 
 // First screens of the references, two at a time, each in its own context so no cookie or storage carries over.
 async function captureRefs(browser, refs) {
@@ -311,11 +288,14 @@ export function createServer({ remote } = {}) {
   // so it always adds it (the text stays in content, and in structuredContent.agent).
   const widget = (result, data, opts = {}) => withWidget(server, result, data, { ...opts, always: Boolean(remote) });
   const toneStills = new Map();
+  // Page captures show_sections wrote, by a random id: widget_image reads only these files.
+  const captures = new Map();
   registerWidgets(server, {
     toneStill: (id) => {
       const v = toneStills.get(id);
       return v && Date.now() - v.at <= STILL_TTL ? v : null;
     },
+    capture: (id) => captures.get(id) || null,
   });
 
   // The opening question every session starts with. The text lives in the skill so both say the same thing.
@@ -981,6 +961,114 @@ export function createServer({ remote } = {}) {
         const report = await checkConsistency(screens, { system: system ?? null, identity: logoFont ?? null, widths });
         live.emit('consistency', { ok: report.ok, screens: report.screens.length, widths: report.widths, drift: report.drift.length, offSystem: report.offSystem.length });
         return { content: [json(report), { type: 'text', text: formatConsistencyText(report) }] };
+      }),
+    );
+
+    // ---- show the screen, point at the part, then ask: the annotated picture of a proposal, and of a swap ----
+    const faceInput = {
+      system: z.string().optional().describe('taster.system.json whose settled typeface the labels are set in'),
+      typeface: z.string().max(300).optional().describe('the settled typeface as a CSS font stack, when there is no system file yet'),
+      fontCss: z.array(z.string()).max(4).optional().describe('stylesheets that load the typeface: https URLs or local CSS files with @font-face'),
+    };
+    // The system file next to a plan, when the plan names one or one sits in its folder.
+    const systemNear = (dir, plan) => {
+      const named = (Array.isArray(plan?.system) ? plan.system : [plan?.system]).filter(Boolean).find((f) => f.endsWith('.json'));
+      const file = named ? join(dir, named) : join(dir, 'taster.system.json');
+      return existsSync(file) ? file : null;
+    };
+    const SECTIONS_ASK = 'Send this picture to the user before you ask anything (as an image or a file they can open), so they see where the change goes. Then ask one question about the current section only: start here, change it, skip it, or pick another part. Wait for the answer.';
+    server.registerTool(
+      'show_sections',
+      {
+        title: 'Show the sections of a screen',
+        description:
+          `Before proposing a section, show where it is: open the page (target, or the plan's current screen: its source on the swap and rebuild routes, its built output on the build route) at 1440 wide, box and number every section (header, each band named by its first heading, footer), and write an annotated PNG with a callout per section (what it does, what will change, thumbnails of the registry parts proposed) and the current section marked. Labels are set in the system's typeface, and the picture is refused when that face does not draw. Returns the file path and the picture. In a host that draws MCP Apps it is a section map with start here, change this, skip and pick another part per section. ${SECTIONS_ASK} ${PAGE_DATA}`,
+        inputSchema: {
+          target: z.string().optional().describe('URL or local HTML file; left out, the plan\'s current screen'),
+          plan: z.string().optional().describe('taster.plan.json or its folder: the screen, the current part and the system come from it'),
+          screen: z.string().optional().describe('screen id in the plan, default the one in progress'),
+          current: z.union([z.number().int().min(1), z.string()]).optional().describe('the section this step is on, by number or heading; default the plan\'s current part'),
+          proposals: z
+            .array(z.object({ section: z.union([z.number().int().min(1), z.string()]), does: z.string().max(200).optional(), change: z.string().max(200).optional(), components: z.array(z.string()).max(2).optional() }))
+            .max(20)
+            .optional()
+            .describe('per section, by number or heading: what it does, what will change, and up to two registry component ids proposed for it'),
+          outlines: z.boolean().optional().describe('draw the diagnose findings on the page too (the swap route)'),
+          ...faceInput,
+          out: z.string().optional().describe('folder for the PNG; default a shots folder next to the plan, else a temporary folder'),
+        },
+        annotations: { openWorldHint: true },
+        _meta: widgetMeta('sections'),
+      },
+      guard(async ({ target, plan: planArg, screen: screenId, current, proposals = [], outlines = false, system, typeface, fontCss = [], out }) => {
+        let plan = null;
+        let dir = null;
+        let screen = null;
+        let part = null;
+        if (planArg) {
+          const file = planPath(planArg);
+          dir = dirname(file);
+          plan = readPlan(file);
+          screen = screenId ? plan.screens.find((s) => s.id === screenId) : plan.screens.find((s) => s.status !== 'checked');
+          if (!screen) throw new Error(screenId ? `No screen ${screenId} in the plan` : 'Every screen is checked; name one with screen.');
+          part = screen.status === 'approved' ? screen.parts.find((p) => p.status !== 'checked') || null : screen.parts.find((p) => p.status !== 'checked') || null;
+          if (!target) {
+            const built = screen.output && ['built', 'checked'].includes(screen.status) ? screen.output : null;
+            const from = plan.route === 'build' ? screen.output : built || screen.source;
+            if (!from) throw new Error(`Screen ${screen.id} has nothing to show yet on the build route: pass target (a wireframe or the build so far).`);
+            target = /^[a-z]+:\/\//i.test(from) ? from : join(dir, from);
+          }
+          system ||= typeface ? undefined : systemNear(dir, plan) || undefined;
+        }
+        if (!target) throw new Error('Pass target, or plan with a screen to show.');
+        const name = `sections-${(screen?.id || 'page').replace(/[^a-z0-9-]/gi, '-')}`;
+        const shot = await showSections(target, { system: system || null, typeface: typeface || null, fontCss, current: current ?? part?.purpose ?? null, proposals, outlines, out: out || (dir ? join(dir, 'shots') : null), name });
+        const id = randomBytes(6).toString('hex');
+        captures.set(id, shot.capture);
+        const lines = shot.sections.map((s) => `${s.n}. ${s.heading}${s.n === shot.current ? ' (now)' : ''}: ${s.does}${s.change ? `; change: ${s.change}` : ''}${s.components.length ? `; parts: ${s.components.join(', ')}${s.suggested ? ' (suggested)' : ''}` : ''}`);
+        const size = statSync(shot.file).size;
+        const content = [
+          { type: 'text', text: `Annotated picture: ${shot.file}\n${shot.sections.length} sections on ${target}${shot.current ? `, now on ${shot.current}` : ''}, labels in ${shot.font.family}:\n${lines.join('\n')}` },
+          size <= MAX_SHOT_BYTES ? { type: 'image', mimeType: 'image/png', data: readFileSync(shot.file).toString('base64') } : { type: 'text', text: `The picture is ${mb(size)} MB, over what one image can carry: send the file at its path.` },
+          { type: 'text', text: SECTIONS_ASK },
+        ];
+        return widget({ content }, {
+          kind: 'sections',
+          file: shot.file,
+          capture: id,
+          page: shot.page,
+          current: shot.current,
+          screen: screen?.id || null,
+          part: part?.id || null,
+          plan: planArg ? planPath(planArg) : null,
+          sections: shot.sections.map((s) => ({ n: s.n, kind: s.kind, heading: s.heading, rect: s.rect, does: s.does, change: s.change, components: s.components, suggested: Boolean(s.suggested) })),
+        }, { wait: 'Wait for their answer about the current section: it arrives as their next message, starting with "Sections:".' });
+      }),
+    );
+    server.registerTool(
+      'compare_section',
+      {
+        title: 'Show one section before and after',
+        description: `After a swap, show what changed where: one section of the page before and after, cropped and side by side, as a PNG in the system's typeface (refused when that face does not draw). section is its number or heading on the before page; on the after page the same heading, else afterSection. Send the picture to the user with the check result. ${PAGE_DATA}`,
+        inputSchema: {
+          before: z.string().describe('the page before the swap: URL or local HTML file (a saved copy of the original)'),
+          after: z.string().describe('the page after it'),
+          section: z.union([z.number().int().min(1), z.string()]).describe('the section on the before page, by number or heading'),
+          afterSection: z.union([z.number().int().min(1), z.string()]).optional().describe('the section on the after page, when its heading changed'),
+          ...faceInput,
+          out: z.string().optional().describe('folder for the PNG; default a temporary folder'),
+        },
+        annotations: { openWorldHint: true },
+      },
+      guard(async ({ before, after, section, afterSection, system, typeface, fontCss = [], out }) => {
+        const shot = await compareSection(before, after, { section, afterSection: afterSection ?? null, system: system || null, typeface: typeface || null, fontCss, out: out || null });
+        const size = statSync(shot.file).size;
+        return {
+          content: [
+            { type: 'text', text: `Before and after: ${shot.file}\nSection ${shot.before.section.n} (${shot.before.section.heading}) before, section ${shot.after.section.n} (${shot.after.section.heading}) after, labels in ${shot.font.family}. Send this picture to the user with the check result.` },
+            size <= MAX_SHOT_BYTES ? { type: 'image', mimeType: 'image/png', data: readFileSync(shot.file).toString('base64') } : { type: 'text', text: `The picture is ${mb(size)} MB: send the file at its path.` },
+          ],
+        };
       }),
     );
 

@@ -110,7 +110,9 @@ Prefer its tools; they run the same detector in a real browser for you.
 - `list_rules`, `explain_rule { id }`.
 - `plan_screens { target, route, system, byPart, out }`, `plan_next { plan }`, `plan_update { plan, event }`: the screen by screen loop in `taster.plan.json`.
 - `check_consistency { screens, system, widths, logoFont }`: drift between screens and values off the system, at 1440 and 390.
-- The hosted server (added by its URL, nothing installed) opens public http(s) addresses only. Its `diagnose` takes `target`, `rules` and `detail` and measures 1440 and 390, and its `preview_component` returns the default still with a live link in the brand. It has no `get_findings` (no report is saved; pass `rules` instead), `extract_content`, `design_system`, `tune_system`, `system_for_category`, `check_consistency`, `plan_screens`, `plan_next` or `plan_update`, since those open pages in a local browser or read and write local files; use the local server for them.
+- `show_sections { target, plan, screen, current, proposals, outlines, system, typeface, fontCss, out }`: the page at 1440 with every section boxed and numbered, a callout per section (what it does, what will change, the proposed parts as thumbnails) and the current one marked, written as a PNG in the system's typeface; its path comes back with the picture. Before every proposal in the build and swap loop.
+- `compare_section { before, after, section, afterSection, system, typeface, fontCss, out }`: one section before and after a swap, cropped and side by side, as a PNG.
+- The hosted server (added by its URL, nothing installed) opens public http(s) addresses only. Its `diagnose` takes `target`, `rules` and `detail` and measures 1440 and 390, and its `preview_component` returns the default still with a live link in the brand. It has no `get_findings` (no report is saved; pass `rules` instead), `extract_content`, `design_system`, `tune_system`, `system_for_category`, `check_consistency`, `plan_screens`, `plan_next`, `plan_update`, `show_sections` or `compare_section`, since those open pages in a local browser or read and write local files; use the local server for them.
 
 ### Pickers in the chat (MCP Apps)
 
@@ -118,12 +120,14 @@ In a host that draws MCP Apps (the Claude desktop app's Code tab, Claude.ai and 
 answer with a picker the user clicks right in the chat instead of describing colors and moods in words:
 `pick_brand_color` (swatches), `pick_tone` (the tone map with the real references on it), `design_system` and
 `tune_system` (the eight axes as sliders, the brand, references and intent triangle, and Taster parts redrawn live in
-the tokens, shown only once the typeface has drawn), and `browse_components` (picture cards). Use them whenever the
+the tokens, shown only once the typeface has drawn), `browse_components` (picture cards), and `show_sections` (the
+page with every section boxed, the current one marked, and start here, change this, skip, pick another part per
+section). Use them whenever the
 user is choosing: call the tool, say one line about what the picker shows, and wait. Do not repeat the swatches, maps
 or pictures in text.
 
 The pick comes back as the user's next message, and starts with what it is: `Brand color: #...`, `Tone: ...`,
-`Design system: call tune_system ...` or `Component pick: ...`. Treat it as the user's answer and do what it says
+`Design system: call tune_system ...`, `Component pick: ...` or `Sections: ...`. Treat it as the user's answer and do what it says
 (the next call is named in it). The answer's `agent` text in `structuredContent` is the same answer in words, with the
 pictures left to the widget. A host without MCP Apps gets the text and pictures as before: show them and ask, as the
 references describe.
@@ -177,6 +181,15 @@ screen: one at a time, as [references/screens.md](references/screens.md) describ
 ## Build
 
 Follow [references/build.md](references/build.md). Choose the surface, list the uses the screen must serve in order, make the design system with the builder, pick one pattern per use from the taxonomy, then compose on the system's tokens. Run Diagnose on your own result before you show it. Further screens go one at a time through [references/screens.md](references/screens.md).
+
+## Show the screen, point at the part, then ask
+
+Every proposal in the build and swap loop starts with a picture, never with a text table of sections. Call
+`show_sections` (with `plan`, or the page as `target`; `outlines: true` on the swap route so the diagnose findings show
+too, and `proposals` with what each section does, what will change and the registry ids you propose), send the PNG it
+wrote to the user (an image or a file they can open, in every host, the Code tab included), and only then ask one
+question about the current section. After each swap, send `compare_section` (that section before and after) with the
+check result. Both are set in the system's typeface and refused when it does not draw.
 
 ## Screens, one at a time
 

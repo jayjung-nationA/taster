@@ -2,7 +2,8 @@
 // called by a client that advertises MCP Apps, its widget is drawn in light and dark at 760 and 390 wide under the CSP
 // its resource declares, and the check clicks through it the way a builder would. A pick must come back as a user
 // message the agent can act on; the system widget must preview through system_preview, blend by the triangle, and show
-// no part before the typeface has drawn. Every page must have no page error, no console error and no CSP violation.
+// no part before the typeface has drawn; the section map must mark the current section and send each of its four
+// answers. Every page must have no page error, no console error and no CSP violation.
 // A client without MCP Apps must get no structuredContent (the answer it got before).
 //   node packages/engine/scripts/check-mcp-apps.mjs            check
 //   node packages/engine/scripts/check-mcp-apps.mjs --shots    and write docs/mcp-apps/<widget>-<theme>.png
@@ -23,6 +24,9 @@ const env = { TASTER_LIVE_FILE: '/nonexistent/taster-live.json' };
 // system preview can load a settled typeface without the network.
 const HOST_FONTS = "@font-face { font-family: 'Taster Test Serif'; src: local('Times New Roman'), local('Times'), local('DejaVu Serif'), local('Liberation Serif'), local('FreeSerif'), local('Noto Serif'); }";
 const TYPEFACE = "'Taster Test Serif', 'Noto Serif KR', serif";
+// The same face for pictures the server draws (show_sections), from the engine's test fixture.
+const FONT_CSS = fileURLToPath(new URL('../test/fixtures/fonts/local-serif.css', import.meta.url));
+const AFTER = fileURLToPath(new URL('../../../examples/rebuild/after.html', import.meta.url));
 
 const client = await connect('node', [MCP], env);
 const browser = await chromium.launch();
@@ -145,7 +149,36 @@ try {
     await done(name, w);
   }
 
-  // 5. tune_system draws the same widget; and a client without MCP Apps gets no structuredContent.
+  // 5. The section map: the page with numbered boxes over it, the current one marked, a card per section, and the four
+  // answers. Start here and Skip send at once; Change this sends the builder's words.
+  for (const theme of ['light', 'dark']) {
+    const name = `sections ${theme}`;
+    const w = await openWidget(browser, client, {
+      tool: 'show_sections',
+      args: { target: AFTER, typeface: TYPEFACE, fontCss: [FONT_CSS], current: 2, proposals: [{ section: 2, does: 'Says what the product is and gives the one action', change: 'Tighten the panel to three rows', components: ['marketing/product-hero'] }] },
+      theme,
+      viewport: { width: 900, height: 1400 },
+    });
+    if (!w.result.structuredContent?.sections?.length) fail(`${name}: no sections in structuredContent`);
+    await w.frame.waitForSelector('#shot img', { timeout: 15000 });
+    const boxes = await w.frame.locator('#shot .box').count();
+    if (boxes !== w.result.structuredContent.sections.length) fail(`${name}: ${boxes} boxes for ${w.result.structuredContent.sections.length} sections`);
+    if ((await w.frame.locator('#shot .box.now').count()) !== 1 || (await w.frame.locator('.sec.now').count()) !== 1) fail(`${name}: the current section is not marked once`);
+    await w.frame.locator('#sec-2 button', { hasText: 'Start here' }).click();
+    await waitFor(w, async () => /^Sections: start here with 2\. /.test(lastMessage(w)), `${name}: start here sent`);
+    await w.frame.locator('#sec-1 button', { hasText: 'Change this' }).click();
+    await w.frame.locator('#sec-1 input').fill('a quieter header');
+    await w.frame.locator('#sec-1 .change button').click();
+    await waitFor(w, async () => lastMessage(w) === 'Sections: change 1. Header: a quieter header.', `${name}: change sent with the builder's words`);
+    await w.frame.locator('#sec-3 button', { hasText: 'Skip' }).click();
+    await waitFor(w, async () => /^Sections: skip 3\. Footer/.test(lastMessage(w)), `${name}: skip sent`);
+    await w.frame.locator('#sec-2 button', { hasText: 'Pick another part' }).click();
+    await waitFor(w, async () => /^Sections: pick another part for 2\. .+browse_components/.test(lastMessage(w)), `${name}: pick another part sent`);
+    await shot(`sections-${theme}`, w);
+    await done(name, w);
+  }
+
+  // 6. tune_system draws the same widget; and a client without MCP Apps gets no structuredContent.
   {
     const made = await client.callTool({ name: 'design_system', arguments: { typeface: TYPEFACE } });
     const tuned = await client.callTool({ name: 'tune_system', arguments: { system: made.structuredContent.system, axes: { density: 0.75 } } });
@@ -171,4 +204,4 @@ if (problems.length) {
   console.log(`MCP APPS FAIL (${problems.length})`);
   process.exit(1);
 }
-console.log('MCP APPS OK: brand color, components, tone map and system widgets drawn, clicked and sent; no page error, console error or CSP violation');
+console.log('MCP APPS OK: brand color, components, tone map, system and section map widgets drawn, clicked and sent; no page error, console error or CSP violation');

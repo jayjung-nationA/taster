@@ -1,7 +1,7 @@
 // MCP Apps for the Taster server: in-chat pickers a host draws from a tool result (spec 2026-01-26, extension
 // io.modelcontextprotocol/ui). See docs/mcp-apps-spike.md for what renders where and why it is built this way.
 //
-//   registerWidgets(server, { toneStill })  the ui:// resources and the app-only widget_image tool
+//   registerWidgets(server, { toneStill, capture })  the ui:// resources and the app-only widget_image tool
 //   widgetMeta(name)                        the _meta a tool carries so a host knows which widget draws its result
 //   withWidget(server, result, data)        adds structuredContent, only for a client that advertises MCP Apps
 //
@@ -22,6 +22,7 @@ export const WIDGETS = {
   'tone-map': { title: 'Tone map', description: 'The tone map with the real reference sites on it: click a spot or a reference to move the tone.' },
   system: { title: 'Design system', description: 'The eight axes as sliders, the brand, references and intent weighting triangle, and a live preview of registry parts in the system tokens.', resourceDomains: FONT_ORIGINS },
   components: { title: 'Component picker', description: 'Candidate components as picture cards with a pick button and a live link each.' },
+  sections: { title: 'Section map', description: 'The page with every section boxed and numbered, what each does and what will change, the proposed parts, and per section: start here, change this, skip, pick another part.' },
 };
 export const widgetUri = (name) => `ui://taster/${name}`;
 
@@ -71,12 +72,13 @@ export function withWidget(server, result, data, { wait, always = false } = {}) 
 }
 
 /**
- * The widget resources and widget_image, the app-only tool widgets get their pictures from (component stills and the
- * tone references' first screens from the last pick_tone, which stay in memory only).
+ * The widget resources and widget_image, the app-only tool widgets get their pictures from: component stills, the tone
+ * references' first screens from the last pick_tone (in memory only), and page captures show_sections wrote (only the
+ * files this process wrote, by the id it gave them).
  * @param {import('@modelcontextprotocol/sdk/server/mcp.js').McpServer} server
- * @param {{ toneStill?: (id: string) => { mimeType: string, data: string } | null }} options
+ * @param {{ toneStill?: (id: string) => { mimeType: string, data: string } | null, capture?: (id: string) => string | null }} options
  */
-export function registerWidgets(server, { toneStill = () => null } = {}) {
+export function registerWidgets(server, { toneStill = () => null, capture = () => null } = {}) {
   for (const [name, w] of Object.entries(WIDGETS)) {
     const uri = widgetUri(name);
     server.registerResource(w.title, uri, { description: w.description, mimeType: UI_MIME }, async () => ({
@@ -94,8 +96,8 @@ export function registerWidgets(server, { toneStill = () => null } = {}) {
     'widget_image',
     {
       title: 'Picture for a widget',
-      description: 'Called by the Taster widgets, not by the agent: a component still (kind "preview", id, theme) or the first screen of a tone reference from the last pick_tone (kind "tone", id).',
-      inputSchema: { kind: z.enum(['preview', 'tone']), id: z.string().max(80), theme: z.enum(['light', 'dark']).optional() },
+      description: 'Called by the Taster widgets, not by the agent: a component still (kind "preview", id, theme), the first screen of a tone reference from the last pick_tone (kind "tone", id), or a page capture show_sections made (kind "capture", id).',
+      inputSchema: { kind: z.enum(['preview', 'tone', 'capture']), id: z.string().max(80), theme: z.enum(['light', 'dark']).optional() },
       annotations: { readOnlyHint: true },
       _meta: { ui: { visibility: ['app'] } },
     },
@@ -104,6 +106,11 @@ export function registerWidgets(server, { toneStill = () => null } = {}) {
         const [c] = browseComponents({ ids: [id] });
         if (!c) return { isError: true, content: [{ type: 'text', text: `Unknown component ${id}` }] };
         return { content: [{ type: 'image', mimeType: 'image/jpeg', data: readFileSync(previewPath(c.id, theme)).toString('base64') }] };
+      }
+      if (kind === 'capture') {
+        const file = capture(id);
+        if (!file) return { isError: true, content: [{ type: 'text', text: `No capture ${id} in this session` }] };
+        return { content: [{ type: 'image', mimeType: 'image/jpeg', data: readFileSync(file).toString('base64') }] };
       }
       const still = toneStill(id);
       if (!still) return { isError: true, content: [{ type: 'text', text: `No first screen in memory for ${id}` }] };

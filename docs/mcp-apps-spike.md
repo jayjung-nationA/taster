@@ -83,12 +83,20 @@ the host received.
 | `pick_tone` | the tone map, every reference a dot, the nearest numbered with their first screens | `Tone: move the spot to x 0.8, y 0.8 ...` or `Tone: the closest reference is ...` |
 | `design_system`, `tune_system` | the eight axes as sliders, the weighting triangle, registry parts redrawn live in the tokens (only once the typeface has drawn) | `Design system: call tune_system with axes {...} and weights {...}` |
 | `browse_components` | picture cards with a pick button and a live link each | `Component pick: 1, marketing/pricing-cards ...` |
+| `show_sections` (new) | the page with every section boxed and numbered, the current one marked, a card per section with start here, change this, skip, pick another part | `Sections: start here with 2. ...`, `Sections: change 1. Header: ...` |
+
+Where a host draws no widget (the Code tab, until its render is confirmed), `show_sections` and `compare_section`
+write the same thing as a PNG the agent sends before asking:
+
+![Annotated sections, swap route](mcp-apps/sections-annotated.png)
+![One section before and after](mcp-apps/compare-section.png)
 
 ![Brand color, light](mcp-apps/brand-color-light.png)
 ![Tone map, light](mcp-apps/tone-map-light.png)
 ![Design system, dark](mcp-apps/system-dark.png)
 ![Design system before the typeface is settled](mcp-apps/system-gate.png)
 ![Components, light](mcp-apps/components-light.png)
+![Section map, light](mcp-apps/sections-light.png)
 
 ## Decisions for the Taster widgets
 

@@ -54,7 +54,7 @@ test('a client with MCP Apps gets the widget resources and structuredContent; on
       assert.equal(read.contents[0].mimeType, UI_MIME);
     }
     const { tools } = await ui.listTools();
-    for (const [tool, widget] of [['pick_brand_color', 'brand-color'], ['pick_tone', 'tone-map'], ['design_system', 'system'], ['tune_system', 'system'], ['browse_components', 'components']]) {
+    for (const [tool, widget] of [['pick_brand_color', 'brand-color'], ['pick_tone', 'tone-map'], ['design_system', 'system'], ['tune_system', 'system'], ['browse_components', 'components'], ['show_sections', 'sections']]) {
       assert.equal(tools.find((t) => t.name === tool)._meta?.ui?.resourceUri, widgetUri(widget), `${tool} names its widget`);
     }
     for (const t of ['widget_image', 'system_preview']) assert.deepEqual(tools.find((x) => x.name === t)._meta.ui.visibility, ['app']);

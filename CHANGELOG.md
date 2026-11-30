@@ -8,6 +8,13 @@ All notable changes to Taster are recorded here. The format follows
 
 ### Added
 
+- Show the screen, point at the part, then ask: `show_sections` opens the page at 1440, boxes and numbers every
+  section (header, each band named by its first heading, footer), and writes a PNG with a callout per section (what it
+  does, what will change, thumbnails of the proposed registry parts) and the current section marked, in the system's
+  typeface (refused when it does not draw). On the swap route the diagnose findings stay outlined. In a host that draws
+  MCP Apps it is a section map with start here, change this, skip and pick another part per section.
+  `compare_section` writes one section before and after a swap, side by side. The skill's build and swap loop now
+  sends the picture before every proposal and asks one question.
 - Pickers in the chat (MCP Apps): in a host that draws MCP Apps (the Claude desktop app's Code tab, Claude.ai,
   Claude Desktop chat), four tools answer with a widget the user clicks instead of describing colors and moods in
   words. `pick_brand_color` (new) shows five or six brand color swatches around a site's color, a hex or a few words;
