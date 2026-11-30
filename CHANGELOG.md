@@ -8,6 +8,10 @@ All notable changes to Taster are recorded here. The format follows
 
 ### Added
 
+- The weighting triangle for the design system: `design_system` and `tune_system` take `weights` (brand,
+  references, builder intent, for example 50/30/20). Each axis becomes the weighted mean of the sources that measured
+  it, snapped to the nearest step and then balanced as before; `axisNotes` says each source's share and value. Left
+  out, the first source with a value wins, exactly as before, and the system JSON is unchanged.
 - `add` fits the components to an app that has its own Tailwind theme (a v4 `@theme` in its CSS, or a v3
   `tailwind.config`), so the app looks the same after it (`packages/engine/fit.mjs`). Before, the copy brought
   `tokens.css` and the v3 preset, which redefine names such an app has already (`--accent`, `--border`, `--radius`,

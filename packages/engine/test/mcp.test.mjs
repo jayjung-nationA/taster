@@ -94,6 +94,12 @@ test('the MCP server diagnoses over stdio and suggests swaps', { timeout: 120000
     assert.equal(part.category, 'card');
     assert.ok(part.axes.length >= 1);
     assert.ok((await client.callTool({ name: 'tune_system', arguments: { system: sys, axes: { roundness: 3 } } })).isError);
+    // The weighting triangle: weights in, recorded, and moved again by tune_system.
+    const weighted = JSON.parse((await client.callTool({ name: 'design_system', arguments: { brand: fixture, weights: { brand: 70, intent: 30 }, axes: { density: 0.75 } } })).content[0].text);
+    assert.deepEqual(weighted.weights, { brand: 0.7, references: 0, intent: 0.3 });
+    const reweighted = JSON.parse((await client.callTool({ name: 'tune_system', arguments: { system: weighted, weights: { brand: 1 } } })).content[0].text);
+    assert.match(reweighted.summary[0], /^weights brand 100%/);
+    assert.ok((await client.callTool({ name: 'tune_system', arguments: { system: sys, weights: { taste: 1 } } })).isError, 'an unknown corner is refused');
     // Choosing by eye: numbered candidates, one picture each, a live link each, and one board link for all of them.
     const browsed = await client.callTool({ name: 'browse_components', arguments: { query: 'hero', limit: 3, theme: 'light', brand: '#e4002b' } });
     assert.ok(!browsed.isError, browsed.content[0].text);

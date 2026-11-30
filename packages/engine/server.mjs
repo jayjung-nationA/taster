@@ -718,6 +718,11 @@ export function createServer({ remote } = {}) {
     // Design system tools (packages/engine/system.mjs): brand and references in, balanced axes and every token out.
     const systemArg = z.union([z.string(), z.record(z.string(), z.any())]).describe('path to a taster.system.json, or the system object itself');
     const load = (s) => (typeof s === 'string' ? sys.readSystem(s) : s);
+    const weightsInput = z
+      .object({ brand: z.number().min(0).optional(), references: z.number().min(0).optional(), intent: z.number().min(0).optional() })
+      .strict()
+      .optional()
+      .describe('the weighting triangle: how much the brand site, the references and the builder intent each count, e.g. { "brand": 50, "references": 30, "intent": 20 }; scaled to sum to 1. Left out: the first source with a value wins, as before');
     const run = (name, fn) => async (args) => {
       try {
         return { content: [json(await fn(args || {}))] };
@@ -730,19 +735,20 @@ export function createServer({ remote } = {}) {
       {
         title: 'Make the design system',
         description:
-          `Turn the brand's identity and the tone of references into one balanced design system before any screen is built. Reads the brand site (color, typeface, logo, light or dark) and measures each page in a real browser for the eight axes (radii, spacing and control heights, text contrast, type scale, hues, shadows, motion, borders). Axes come from builder intent first, then the references, then the brand site, then the taxonomy default; balance keeps every design constraint. Returns axes with step names, axisNotes saying where each came from and what balance moved (quoting the principle), every token the axes drive plus the brand tokens, and a theme.css block. With out, writes taster.system.json and theme.css there. ${PAGE_DATA}`,
+          `Turn the brand's identity and the tone of references into one balanced design system before any screen is built. Reads the brand site (color, typeface, logo, light or dark) and measures each page in a real browser for the eight axes (radii, spacing and control heights, text contrast, type scale, hues, shadows, motion, borders). Axes come from builder intent first, then the references, then the brand site, then the taxonomy default; with weights (the triangle: brand, references, intent, e.g. { "brand": 50, "references": 30, "intent": 20 }) each axis is instead the weighted mean of the sources that measured it, snapped to the nearest step. Balance then keeps every design constraint. Returns axes with step names, axisNotes saying where each came from and what balance moved (quoting the principle), every token the axes drive plus the brand tokens, and a theme.css block. With out, writes taster.system.json and theme.css there. ${PAGE_DATA}`,
         inputSchema: {
           brand: z.string().optional().describe('the brand site: URL or local HTML file'),
           references: z.array(z.string()).max(6).optional().describe('pages whose tone the builder likes'),
           axes: z.record(z.string(), z.number()).optional().describe('builder intent, e.g. { "density": 0.75 }; values on the taxonomy snap steps'),
+          weights: weightsInput,
           surface: z.string().optional().describe('surface id from the taxonomy, recorded for the screens'),
           scheme: z.enum(['dark', 'light']).optional(),
           out: z.string().optional().describe('directory to write taster.system.json and theme.css'),
         },
         annotations: { openWorldHint: true },
       },
-      run('design_system', async ({ brand, references = [], axes, surface, scheme, out }) => {
-        const system = await sys.designSystem({ brand: brand || null, references, intent: { axes, surface, scheme } });
+      run('design_system', async ({ brand, references = [], axes, weights, surface, scheme, out }) => {
+        const system = await sys.designSystem({ brand: brand || null, references, intent: { axes, surface, scheme }, weights: weights ?? null });
         live.emit('system', { axes: system.axes, steps: system.steps, scheme: system.scheme, tokens: Object.keys(system.tokens || {}).length });
         return out ? { files: sys.writeSystem(out, system), system } : system;
       }),
@@ -752,12 +758,12 @@ export function createServer({ remote } = {}) {
       {
         title: 'Move a weight',
         description:
-          'The exchange with the builder: move one or more axes of a design system. The moved axes stay where the builder put them, the others move the least needed to keep every constraint, and the result says which moved and why (the constraint principle). Tokens and theme.css are regenerated. Given a path, the files are rewritten in place.',
-        inputSchema: { system: systemArg, axes: z.record(z.string(), z.number()).describe('e.g. { "roundness": 1 }') },
+          'The exchange with the builder: move one or more axes of a design system, or move the weights of the triangle (brand, references, intent). The moved axes stay where the builder put them, the others move the least needed to keep every constraint, and the result says which moved and why (the constraint principle). With weights, every axis is first blended again from what the system measured and what the builder set, by the new weights. Tokens and theme.css are regenerated. Given a path, the files are rewritten in place.',
+        inputSchema: { system: systemArg, axes: z.record(z.string(), z.number()).optional().describe('e.g. { "roundness": 1 }; required unless weights are given'), weights: weightsInput },
       },
-      run('tune_system', async ({ system, axes }) => {
+      run('tune_system', async ({ system, axes = {}, weights }) => {
         const before = load(system);
-        const next = sys.tuneSystem(before, axes);
+        const next = sys.tuneSystem(before, axes, { weights: weights ?? null });
         const entry = next.tuned[next.tuned.length - 1];
         const summary = entry.summary;
         live.emit('system.tuned', { changes: entry.changes, moved: entry.moved, summary, axes: next.axes, steps: next.steps, diff: tokenDiff(before.tokens, next.tokens) });
