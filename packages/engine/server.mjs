@@ -307,6 +307,9 @@ export function createServer({ remote } = {}) {
   }
 
   // MCP Apps: the widget pages and their picture tool. Tone first screens live here, in memory, up to 30 minutes.
+  // widget() adds the widget's data for a client that draws MCP Apps; the hosted server is stateless and cannot know,
+  // so it always adds it (the text stays in content, and in structuredContent.agent).
+  const widget = (result, data, opts = {}) => withWidget(server, result, data, { ...opts, always: Boolean(remote) });
   const toneStills = new Map();
   registerWidgets(server, {
     toneStill: (id) => {
@@ -573,7 +576,7 @@ export function createServer({ remote } = {}) {
         { type: 'text', text: `${source} ${set.candidates.length} candidates:\n${lines.join('\n')}` },
         { type: 'text', text: 'Ask which number is closest, or what to change (deeper, warmer, less saturated), and call pick_brand_color again with that hint. When they choose, the hex is the brand color: pass it as brand to browse_components and preview_component, and keep it for design_system.' },
       ];
-      return withWidget(server, { content }, { kind: 'brand-color', from: set.from, source, candidates: set.candidates });
+      return widget({ content }, { kind: 'brand-color', from: set.from, source, candidates: set.candidates });
     }),
   );
 
@@ -612,7 +615,7 @@ export function createServer({ remote } = {}) {
         content.push({ type: 'image', mimeType: 'image/jpeg', data: readFileSync(previewPath(c.id, theme)).toString('base64') });
       });
       content.push({ type: 'text', text: 'Ask the user which number they like, or what is off about all of them. For the brand on one, call preview_component. Do not write code until they choose.' });
-      return withWidget(server, { content }, {
+      return widget({ content }, {
         kind: 'components',
         theme,
         brand: brand || null,
@@ -751,7 +754,7 @@ export function createServer({ remote } = {}) {
       const now = Date.now();
       for (const [id, shot] of Object.entries(pictures)) if (shot?.status === 'ok') toneStills.set(id, { mimeType: shot.mimeType, data: shot.data, at: now });
       for (const [id, v] of toneStills) if (now - v.at > STILL_TTL) toneStills.delete(id);
-      return withWidget(server, { content }, {
+      return widget({ content }, {
         kind: 'tone',
         spot: tone.spot,
         quadrant: tone.quadrant?.name || null,
@@ -900,7 +903,7 @@ export function createServer({ remote } = {}) {
           const files = out ? sys.writeSystem(out, system) : null;
           const result = files ? { files, system } : system;
           const answer = { content: [...typefaceLead(sys.typefaceStatus(system, { lang })), json(result)] };
-          return withWidget(server, answer, systemWidget(system, { files, lang }), { wait: SYSTEM_WAIT });
+          return widget(answer, systemWidget(system, { files, lang }), { wait: SYSTEM_WAIT });
         } catch (err) {
           return { isError: true, content: [{ type: 'text', text: `design_system failed: ${err.message}` }] };
         }
@@ -927,7 +930,7 @@ export function createServer({ remote } = {}) {
         })(args);
         if (tuned.isError) return tuned;
         const body = JSON.parse(tuned.content[0].text);
-        return withWidget(server, tuned, systemWidget(body.system, { files: body.files || null, summary: body.summary }), { wait: SYSTEM_WAIT });
+        return widget(tuned, systemWidget(body.system, { files: body.files || null, summary: body.summary }), { wait: SYSTEM_WAIT });
       },
     );
     // The system widget's live preview: the same tune, in memory only (no file is written), for the widget alone.

@@ -58,11 +58,12 @@ export function uiOn(server) {
 }
 
 /**
- * The result with structuredContent for the widget, when the client draws MCP Apps. `agent` carries every text block of
+ * The result with structuredContent for the widget, when the client draws MCP Apps, or always (`always`) on the hosted
+ * server: it is stateless, so a tools/call never comes after the initialize that said what the client draws. `agent` carries every text block of
  * the result, since a host may give the model only structuredContent, plus how the pick comes back.
  */
-export function withWidget(server, result, data, { wait } = {}) {
-  if (!uiOn(server) || result.isError) return result;
+export function withWidget(server, result, data, { wait, always = false } = {}) {
+  if ((!always && !uiOn(server)) || result.isError) return result;
   const text = (result.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n\n');
   const pictures = (result.content || []).some((c) => c.type === 'image') ? ' The pictures are drawn in the widget for the user; they are not in this text.' : '';
   const agent = `${text}\n\nThe user sees this as a picker in the chat.${pictures} ${wait || 'Wait for their pick: it arrives as their next message.'}`;

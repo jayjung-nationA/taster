@@ -88,8 +88,9 @@ test('a client with MCP Apps gets the widget resources and structuredContent; on
   }
 });
 
-test('the hosted server draws the same pickers, minus the local-only system tools', async () => {
-  const ui = await connect({ ui: true, remote: { diagnose: async () => ({}), brand: async () => ({ source: { color: '#0a7f3f' }, tokens: {} }) } });
+test('the hosted server draws the same pickers, minus the local-only system tools, and always sends the widget data', async () => {
+  // Stateless: no tools/call knows what the client said at initialize, so the data comes for every client.
+  const ui = await connect({ remote: { diagnose: async () => ({}), brand: async () => ({ source: { color: '#0a7f3f' }, tokens: {} }) } });
   try {
     const { tools } = await ui.listTools();
     assert.ok(tools.some((t) => t.name === 'pick_brand_color') && tools.some((t) => t.name === 'widget_image'));

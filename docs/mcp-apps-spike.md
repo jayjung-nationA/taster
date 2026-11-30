@@ -93,7 +93,9 @@ the host received.
 ## Decisions for the Taster widgets
 
 1. Every widget tool keeps its current text and image answer. `_meta.ui.resourceUri` is always on the tool (hosts
-   without MCP Apps ignore it); `structuredContent` is added only for a client that advertises the extension.
+   without MCP Apps ignore it); `structuredContent` is added only for a client that advertises the extension. The
+   hosted server is the exception: it is stateless (a fresh server per request), so no tool call can know what the
+   client said at initialize, and it always adds `structuredContent`, with the text kept in `content` and in `agent`.
 2. The pick is sent with `ui/message` (the agent sees it as the user's next message and acts on it) and mirrored with
    `ui/update-model-context`. Server tool calls from a widget are used only for live preview data and pictures, never
    as the only way a choice gets back, and a widget that cannot reach the server still lets the user pick.
