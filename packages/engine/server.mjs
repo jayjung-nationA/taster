@@ -23,7 +23,7 @@ import { basename, dirname, join } from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { MAX_SHOT_BYTES, RESPONSIVE_WIDTHS, RULES, VIEWPORTS, compactJson, compactReport, diagnose, explainRule, extract, launch, viewportFor } from './diagnose.mjs';
-import { brandTheme } from './brand.mjs';
+import { brandTheme, checkTypeface } from './brand.mjs';
 import { WEB_URL, boardUrl, browseComponents, componentUrl, getComponent, getPattern, listPatterns, loadRegistry, loadTaxonomy, loadToneRefs, previewPath, stagePath, suggestForSections, suggestSwaps } from './catalog.mjs';
 import { usageFor } from './add.mjs';
 import { checkConsistency, formatConsistencyText } from './consistency.mjs';
@@ -34,6 +34,23 @@ import { pickTone, toneUrl } from './tone.mjs';
 import { readFirstScreen } from './tone-capture.mjs';
 
 const json = (value) => ({ type: 'text', text: JSON.stringify(value, null, 2) });
+
+// No draft or preview is ever set in a default or system font. A design system without a settled typeface says so
+// first, before anything the agent could take as ready to show.
+export const TYPEFACE_GATE =
+  'Typeface not settled. Do not show any draft, mockup or preview yet, not even a quick one in the chat: it would render in a default or system font. Settle the typeface in the Brand step first (Latin, plus a Hangul face when the copy is Korean, nothing TYP-01 or TYP-02 flags), then call design_system again with typeface, or with a brand site whose own face is kept.';
+// What preview_component says before its picture about the typeface: none set, refused, or set but not drawn.
+export function previewFontLead(stack, font) {
+  if (!stack) return [{ type: 'text', text: `No typeface in tokens: this picture is in the Taster default (IBM Plex), a placeholder, not the brand. ${TYPEFACE_GATE}` }];
+  const check = checkTypeface(stack);
+  if (!check.ok) return [{ type: 'text', text: `The typeface in tokens is not a brand typeface: ${check.problems.map((p) => p.message).join(' ')} ${TYPEFACE_GATE}` }];
+  if (!font?.loaded) return [{ type: 'text', text: `${font?.family || check.first} did not load in the preview, so the picture shows a fallback font. Do not show it as the brand: pass fontCss (a stylesheet that loads the face) and preview again.` }];
+  return [{ type: 'text', text: `Typeface ${font.family} loaded and drawn.` }];
+}
+export function typefaceLead(status) {
+  if (status.settled) return [];
+  return [{ type: 'text', text: `${TYPEFACE_GATE} Why: ${status.problems.map((p) => p.message).join(' ')}` }];
+}
 const START_GUIDE = fileURLToPath(new URL('../../skills/taster/references/start.md', import.meta.url));
 const PRAISE_ON = { x: 'X', reddit: 'Reddit', hackernews: 'Hacker News' };
 const hostOf = (url) => new URL(url).host.replace(/^www\./, '');
@@ -201,17 +218,48 @@ export function captureContent(files, max = MAX_SHOT_BYTES) {
   return { content, kept };
 }
 
-// One registry component in the stage, wearing a look, as a JPEG. The browser is the caller's.
-async function renderStage(browser, id, look, width) {
+// One registry component in the stage, wearing a look, as a JPEG, and whether the look's typeface really drew: the first
+// face of --font, after the stylesheets in fontCss (http(s) URLs or local CSS files with @font-face) are loaded. A face
+// that did not load means the picture shows a fallback font, which a preview must never pass off as the brand. The
+// browser is the caller's.
+export async function renderStage(browser, id, look, width, { fontCss = [] } = {}) {
   const page = await browser.newPage({ viewport: { width, height: Math.round(width * 0.625) }, deviceScaleFactor: 1.5 });
   try {
     await page.goto(`${pathToFileURL(stagePath()).href}?only=${encodeURIComponent(id)}&look=${encodeURIComponent(JSON.stringify(look))}`);
     await page.waitForSelector(`[data-registry-id="${id}"]`, { timeout: 15000 });
+    for (const css of fontCss) {
+      if (/^https?:\/\//i.test(css)) await page.addStyleTag({ url: css });
+      else await page.addStyleTag({ content: readFileSync(css, 'utf8') });
+    }
     await page.waitForTimeout(1400);
-    return await page.screenshot({ type: 'jpeg', quality: 80 });
+    const font = await fontLoaded(page, look?.tokens?.['--font']);
+    return { image: await page.screenshot({ type: 'jpeg', quality: 80 }), font };
   } finally {
     await page.close();
   }
+}
+
+// Whether the first face of a font stack drew on the page: the face is known to document.fonts and loaded, or installed
+// on the machine (a canvas width test against two generic fallbacks).
+export async function fontLoaded(page, stack) {
+  const first = String(stack || '').split(',')[0].trim().replace(/^["']|["']$/g, '');
+  if (!first) return { family: null, loaded: false };
+  const loaded = await page.evaluate(async (family) => {
+    await document.fonts.ready;
+    const q = `16px "${family}"`;
+    try {
+      await document.fonts.load(q, 'Aa\uAC00');
+    } catch {}
+    const faces = [...document.fonts].filter((f) => f.family.replace(/["']/g, '') === family);
+    if (faces.some((f) => f.status === 'loaded')) return true;
+    const ctx = document.createElement('canvas').getContext('2d');
+    const width = (font) => {
+      ctx.font = font;
+      return ctx.measureText('Hamburgefonstiv 0123 \uAC00\uB098').width;
+    };
+    return ['serif', 'monospace'].every((g) => width(`32px "${family}", ${g}`) !== width(`32px ${g}`));
+  }, first);
+  return { family: first, loaded };
 }
 
 // First screens of the references, two at a time, each in its own context so no cookie or storage carries over.
@@ -522,12 +570,13 @@ export function createServer({ remote } = {}) {
       inputSchema: {
         id: z.string().describe('registry component id, such as blocks/button'),
         width: z.number().int().min(320).max(1600).optional().describe('frame width, default 900; use 390 to see the phone layout'),
-        tokens: z.record(z.string(), z.string()).optional().describe('token overrides, for example the tokens from brand_theme'),
+        tokens: z.record(z.string(), z.string()).optional().describe('token overrides, for example the tokens from brand_theme or design_system; --font is the settled typeface'),
+        fontCss: z.array(z.string()).max(4).optional().describe('stylesheets that load the typeface: https URLs (such as a Google Fonts css2 link) or local CSS files with @font-face'),
         ...lookInput,
       },
       annotations: { readOnlyHint: true },
     },
-    guard(async ({ id, width = 900, tokens, theme = 'dark', brand }) => {
+    guard(async ({ id, width = 900, tokens, fontCss = [], theme = 'dark', brand }) => {
       const [item] = browseComponents({ ids: [id] });
       // Only a plain hex reaches the live link, from brand or from the tokens brand_theme gave.
       const fromTokens = HEX.test(tokens?.['--brand'] || '') ? tokens['--brand'] : null;
@@ -545,11 +594,12 @@ export function createServer({ remote } = {}) {
       const all = { ...(tokens || {}), ...(hex ? { '--brand': hex } : {}) };
       const browser = await launch();
       try {
-        const shot = await renderStage(browser, item.id, { theme, tokens: all }, width);
+        const shot = await renderStage(browser, item.id, { theme, tokens: all }, width, { fontCss });
         return {
           content: [
             { type: 'text', text: `${item.id} at ${width} wide, ${theme}${hex ? `, brand ${hex}` : ''}. Live, to click and recolor: ${live}` },
-            { type: 'image', mimeType: 'image/jpeg', data: shot.toString('base64') },
+            ...previewFontLead(all['--font'], shot.font),
+            { type: 'image', mimeType: 'image/jpeg', data: shot.image.toString('base64') },
           ],
         };
       } finally {
@@ -574,11 +624,13 @@ export function createServer({ remote } = {}) {
         genre: z.enum(genreIds).optional().describe(tones.genres.map((g) => `${g.id}: ${g.summary}`).join(' ')),
         limit: z.number().int().min(1).max(6).optional().describe('how many references, default 4'),
         shots: z.boolean().optional().describe('open each reference now and return its first screen, default true'),
+        typeface: z.string().max(300).optional().describe('the settled brand typeface as a CSS font stack, so the part is drawn in it'),
+        fontCss: z.array(z.string()).max(4).optional().describe('stylesheets that load the typeface: https URLs or local CSS files with @font-face'),
         ...lookInput,
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    guard(async ({ x, y, like, genre, limit = 4, shots = true, theme = 'dark', brand }) => {
+    guard(async ({ x, y, like, genre, limit = 4, shots = true, typeface, fontCss = [], theme = 'dark', brand }) => {
       let spot = { x, y };
       if (like) {
         const ref = tones.refs.find((r) => r.id === like);
@@ -622,9 +674,11 @@ export function createServer({ remote } = {}) {
         } else {
           if (!existsSync(stagePath())) throw new Error('packages/registry/stage/index.html is missing. Run: npm --prefix packages/registry run build-stage');
           browser ||= await launch();
-          const shot = await renderStage(browser, part, { theme, tokens: tone.tokens }, 900);
+          const tokens = typeface ? { ...tone.tokens, '--font': typeface } : tone.tokens;
+          const shot = await renderStage(browser, part, { theme, tokens }, 900, { fontCss });
           content.push({ type: 'text', text: `What Taster builds at this spot: ${part} wearing these tokens, ${theme}. The references above only set the direction.` });
-          content.push({ type: 'image', mimeType: 'image/jpeg', data: shot.toString('base64') });
+          content.push(...previewFontLead(typeface, shot.font));
+          content.push({ type: 'image', mimeType: 'image/jpeg', data: shot.image.toString('base64') });
         }
       } finally {
         if (browser) await browser.close();
@@ -735,23 +789,30 @@ export function createServer({ remote } = {}) {
       {
         title: 'Make the design system',
         description:
-          `Turn the brand's identity and the tone of references into one balanced design system before any screen is built. Reads the brand site (color, typeface, logo, light or dark) and measures each page in a real browser for the eight axes (radii, spacing and control heights, text contrast, type scale, hues, shadows, motion, borders). Axes come from builder intent first, then the references, then the brand site, then the taxonomy default; with weights (the triangle: brand, references, intent, e.g. { "brand": 50, "references": 30, "intent": 20 }) each axis is instead the weighted mean of the sources that measured it, snapped to the nearest step. Balance then keeps every design constraint. Returns axes with step names, axisNotes saying where each came from and what balance moved (quoting the principle), every token the axes drive plus the brand tokens, and a theme.css block. With out, writes taster.system.json and theme.css there. ${PAGE_DATA}`,
+          `Turn the brand's identity and the tone of references into one balanced design system before any screen is built. Reads the brand site (color, typeface, logo, light or dark) and measures each page in a real browser for the eight axes (radii, spacing and control heights, text contrast, type scale, hues, shadows, motion, borders). Axes come from builder intent first, then the references, then the brand site, then the taxonomy default; with weights (the triangle: brand, references, intent, e.g. { "brand": 50, "references": 30, "intent": 20 }) each axis is instead the weighted mean of the sources that measured it, snapped to the nearest step. Balance then keeps every design constraint. The typeface comes from the brand site or from typeface; until one of them settles it, the answer says so first and no preview may be shown (the Taster default is a placeholder). Returns axes with step names, axisNotes saying where each came from and what balance moved (quoting the principle), every token the axes drive plus the brand tokens, and a theme.css block. With out, writes taster.system.json and theme.css there. ${PAGE_DATA}`,
         inputSchema: {
           brand: z.string().optional().describe('the brand site: URL or local HTML file'),
           references: z.array(z.string()).max(6).optional().describe('pages whose tone the builder likes'),
           axes: z.record(z.string(), z.number()).optional().describe('builder intent, e.g. { "density": 0.75 }; values on the taxonomy snap steps'),
           weights: weightsInput,
+          typeface: z.string().max(300).optional().describe("the brand typeface as a CSS font stack, e.g. \"'Pretendard', 'Fraunces', serif\"; refused when it is a default or system font, a face TYP-01 or TYP-02 flags, or Korean copy with no Hangul face"),
+          lang: z.string().max(20).optional().describe('the language of the copy, e.g. ko; Korean needs a Hangul face in the typeface'),
           surface: z.string().optional().describe('surface id from the taxonomy, recorded for the screens'),
           scheme: z.enum(['dark', 'light']).optional(),
           out: z.string().optional().describe('directory to write taster.system.json and theme.css'),
         },
         annotations: { openWorldHint: true },
       },
-      run('design_system', async ({ brand, references = [], axes, weights, surface, scheme, out }) => {
-        const system = await sys.designSystem({ brand: brand || null, references, intent: { axes, surface, scheme }, weights: weights ?? null });
-        live.emit('system', { axes: system.axes, steps: system.steps, scheme: system.scheme, tokens: Object.keys(system.tokens || {}).length });
-        return out ? { files: sys.writeSystem(out, system), system } : system;
-      }),
+      async ({ brand, references = [], axes, weights, typeface, lang, surface, scheme, out }) => {
+        try {
+          const system = await sys.designSystem({ brand: brand || null, references, intent: { axes, surface, scheme, typeface, lang }, weights: weights ?? null });
+          live.emit('system', { axes: system.axes, steps: system.steps, scheme: system.scheme, tokens: Object.keys(system.tokens || {}).length });
+          const result = out ? { files: sys.writeSystem(out, system), system } : system;
+          return { content: [...typefaceLead(sys.typefaceStatus(system, { lang })), json(result)] };
+        } catch (err) {
+          return { isError: true, content: [{ type: 'text', text: `design_system failed: ${err.message}` }] };
+        }
+      },
     );
     server.registerTool(
       'tune_system',

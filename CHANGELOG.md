@@ -8,6 +8,12 @@ All notable changes to Taster are recorded here. The format follows
 
 ### Added
 
+- The typeface gate: no draft or preview in a default or system font. `design_system` takes `typeface` (a CSS font
+  stack) and `lang`, refuses a default or system face, one TYP-01 or TYP-02 flags, or Korean copy with no Hangul
+  face, and, when no typeface is settled (the brand site's own face or `typeface`), starts its answer with "Typeface
+  not settled". `preview_component` and `pick_tone` take `fontCss`, load it, check in the browser that the first
+  face of `--font` really drew, and say so before the picture. The skill's Brand step now ends with a settled
+  typeface.
 - The weighting triangle for the design system: `design_system` and `tune_system` take `weights` (brand,
   references, builder intent, for example 50/30/20). Each axis becomes the weighted mean of the sources that measured
   it, snapped to the nearest step and then balanced as before; `axisNotes` says each source's share and value. Left

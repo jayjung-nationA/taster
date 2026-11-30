@@ -8,7 +8,7 @@ Screens.
 
 ## 1. Absorb the brand and read the references
 
-Call `design_system { brand, references, axes?, weights?, surface?, scheme?, out }` (or
+Call `design_system { brand, references, axes?, weights?, typeface?, lang?, surface?, scheme?, out }` (or
 `node <clone>/packages/engine/cli.mjs --system <brand> --ref <page> --axis name=value --out <dir>`, `<clone>` as in
 [where the engine comes from](../SKILL.md#where-the-engine-comes-from)).
 
@@ -17,6 +17,14 @@ Call `design_system { brand, references, axes?, weights?, surface?, scheme?, out
 - `references`: pages whose tone the builder likes. They decide the axes. Ask for one or two; more than three
   usually average into nothing.
 - `axes`: what the builder already said ("denser", "flatter", "no animation"), as axis values.
+- `typeface` and `lang`: the typeface the Brand step settled, as a CSS font stack, and the copy's language. It goes
+  first in `--font` and is kept through every tune. A default or system font, a face TYP-01 or TYP-02 flags, or Korean
+  copy with no Hangul face is refused.
+
+The system step needs a settled typeface ([brand.md](brand.md#settle-the-typeface-before-anything-is-shown)): the
+brand site's own face, or `typeface`. Without one the answer starts with "Typeface not settled" and the system's
+`--font` is the Taster default as a placeholder; show no draft, mockup or preview, settle the face with the owner,
+and call `design_system` again.
 
 Each page is opened in a real browser at 1440 wide and measured (`<clone>/packages/engine/measure.js`). Every measurement is mapped to
 the axis step whose generated token is closest, so a page built from a system measures back to the same steps.
