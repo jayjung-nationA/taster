@@ -97,6 +97,7 @@ Prefer its tools; they run the same detector in a real browser for you.
 - `diagnose { target, widths, screenshots, rules, detail }`: a summary per rule (its counts per width, up to 3 example selectors and its fix patterns) plus one outlined capture per width (1440 and 390 unless you pass `widths`; `screenshots: false` leaves the captures out). Every finding, with its selector, page rect and evidence, is saved to the `report.json` the answer names; `rules: ["AC-01"]` puts those rules' findings in the answer, and `detail: "full"` all of them, which on a real page runs past what one answer can hold. A report with `diagnosed: false`, or an answer that starts with `not diagnosed`, means a bot check, a block, error or sign-in page came back instead of the site: say it was not diagnosed and why, report no findings, and never try to get past it.
 - `get_findings { report, rule, width, offset, limit }`: the findings of one rule (or all) from that `report.json`, up to 100 per call, without opening the page again.
 - `brand_theme { target }`: the site's brand absorbed into token overrides and a ready `:root` block, with a note per choice.
+- `pick_brand_color { hex, hint, target }`: five or six brand color candidates around the site's color, a hex, or the owner's words ("deep blue", "차분한 초록"), each with the text color that reads on it and whether it works as text on light and dark.
 - `design_system { brand, references, axes, weights, typeface, lang, surface, scheme, out }`: brand plus references measured into one balanced design system, with a note per axis saying where it came from and what balance moved. `weights` (brand, references, intent, e.g. 50/30/20) blends the three sources per axis instead of taking the first that has a value. `typeface` (a CSS font stack) and `lang` set the brand typeface; without a settled one the answer starts with "Typeface not settled" and no preview may be shown.
 - `tune_system { system, axes, weights }`: the builder moves an axis, or the point in the weighting triangle; the others rebalance and the reply quotes the principle.
 - `system_for_category { system, category }`: the axes that matter for one kind of part, with the tokens they drive.
@@ -110,6 +111,22 @@ Prefer its tools; they run the same detector in a real browser for you.
 - `plan_screens { target, route, system, byPart, out }`, `plan_next { plan }`, `plan_update { plan, event }`: the screen by screen loop in `taster.plan.json`.
 - `check_consistency { screens, system, widths, logoFont }`: drift between screens and values off the system, at 1440 and 390.
 - The hosted server (added by its URL, nothing installed) opens public http(s) addresses only. Its `diagnose` takes `target`, `rules` and `detail` and measures 1440 and 390, and its `preview_component` returns the default still with a live link in the brand. It has no `get_findings` (no report is saved; pass `rules` instead), `extract_content`, `design_system`, `tune_system`, `system_for_category`, `check_consistency`, `plan_screens`, `plan_next` or `plan_update`, since those open pages in a local browser or read and write local files; use the local server for them.
+
+### Pickers in the chat (MCP Apps)
+
+In a host that draws MCP Apps (the Claude desktop app's Code tab, Claude.ai and Claude Desktop chat), four tools
+answer with a picker the user clicks right in the chat instead of describing colors and moods in words:
+`pick_brand_color` (swatches), `pick_tone` (the tone map with the real references on it), `design_system` and
+`tune_system` (the eight axes as sliders, the brand, references and intent triangle, and Taster parts redrawn live in
+the tokens, shown only once the typeface has drawn), and `browse_components` (picture cards). Use them whenever the
+user is choosing: call the tool, say one line about what the picker shows, and wait. Do not repeat the swatches, maps
+or pictures in text.
+
+The pick comes back as the user's next message, and starts with what it is: `Brand color: #...`, `Tone: ...`,
+`Design system: call tune_system ...` or `Component pick: ...`. Treat it as the user's answer and do what it says
+(the next call is named in it). The answer's `agent` text in `structuredContent` is the same answer in words, with the
+pictures left to the widget. A host without MCP Apps gets the text and pictures as before: show them and ask, as the
+references describe.
 
 Without the server, follow the steps below with any browser tool and `data/detect.js`, or run
 `node <clone>/packages/engine/cli.mjs <url>` from a clone ([Where the engine comes from](#where-the-engine-comes-from)).

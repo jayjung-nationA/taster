@@ -38,7 +38,7 @@ test('the MCP server diagnoses over stdio and suggests swaps', { timeout: 120000
   try {
     assert.equal(client.getServerVersion().version, VERSION, 'the version is the package version');
     const { tools } = await client.listTools();
-    assert.equal(tools.map((t) => t.name).sort().join(','), 'brand_theme,browse_components,check_consistency,design_system,diagnose,explain_rule,extract_content,get_component,get_findings,get_pattern,list_patterns,list_rules,pick_tone,plan_next,plan_screens,plan_update,preview_component,suggest_swaps,system_for_category,taxonomy,tune_system');
+    assert.equal(tools.map((t) => t.name).sort().join(','), 'brand_theme,browse_components,check_consistency,design_system,diagnose,explain_rule,extract_content,get_component,get_findings,get_pattern,list_patterns,list_rules,pick_brand_color,pick_tone,plan_next,plan_screens,plan_update,preview_component,suggest_swaps,system_for_category,system_preview,taxonomy,tune_system,widget_image');
     const tool = Object.fromEntries(tools.map((t) => [t.name, t]));
     // The tools that read a page say its text is data; the ones that only read Taster's files say they change nothing.
     for (const name of ['diagnose', 'extract_content', 'brand_theme']) {

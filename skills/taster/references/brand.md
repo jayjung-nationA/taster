@@ -73,7 +73,10 @@ settled": stop there and settle it with the owner before showing anything.
 
 ## New site: ask for it
 
-With the opening questions, ask for the brand color (a hex value), the typeface they use, and the logo file. If
+With the opening questions, ask for the brand color (a hex value), the typeface they use, and the logo file. When
+they have no hex, or say it in words ("a deep blue", "차분한 초록"), call `pick_brand_color { hint }` (or `{ hex }` to
+see variations of one they have, `{ target }` around the site's own color): in a host that draws MCP Apps they click a
+swatch and the pick arrives as "Brand color: #..."; elsewhere show the list and ask which number. If
 they have any existing page (an old site, a store page, a deck exported to HTML), run `brand_theme` on it and start
 from that. If they have no typeface, offer two or three named faces that fit the tone (with a Hangul face for Korean
 copy) and let them choose before anything is shown; keep the other Taster defaults and say so.

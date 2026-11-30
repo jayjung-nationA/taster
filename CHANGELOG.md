@@ -8,6 +8,14 @@ All notable changes to Taster are recorded here. The format follows
 
 ### Added
 
+- Pickers in the chat (MCP Apps): in a host that draws MCP Apps (the Claude desktop app's Code tab, Claude.ai,
+  Claude Desktop chat), four tools answer with a widget the user clicks instead of describing colors and moods in
+  words. `pick_brand_color` (new) shows five or six brand color swatches around a site's color, a hex or a few words;
+  `pick_tone` shows the tone map with the real references on it; `design_system` and `tune_system` show the eight axes
+  as sliders, the brand, references and intent triangle, and registry parts redrawn live in the tokens, only once the
+  typeface has drawn; `browse_components` shows picture cards. A pick comes back as the user's next message. Clients
+  without MCP Apps get exactly the answer they got before. `packages/engine/scripts/check-mcp-apps.mjs` draws and
+  clicks every widget in a reference host in CI; `docs/mcp-apps-spike.md` records what renders where.
 - The typeface gate: no draft or preview in a default or system font. `design_system` takes `typeface` (a CSS font
   stack) and `lang`, refuses a default or system face, one TYP-01 or TYP-02 flags, or Korean copy with no Hangul
   face, and, when no typeface is settled (the brand site's own face or `typeface`), starts its answer with "Typeface

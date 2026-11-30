@@ -82,6 +82,12 @@ every axis is blended again from what the system measured (`measured`) and what 
 weights, the axes moved in the same call are held, and balance moves the rest. The summary starts with the weights and
 lists the axes that changed step.
 
+In a host that draws MCP Apps, `design_system` and `tune_system` answer with the system widget: the eight axes as
+sliders with their step names, the triangle next to them, and Taster parts (button, card, input, badge, KPI) redrawn
+in the tokens as the builder moves anything, with what balance moved. The parts show only once the settled typeface
+has drawn in the widget; before that it says why. Its button sends "Design system: call tune_system ... with axes
+{...} and weights {...}": make exactly that call (with the system path, when there is one) and show the result.
+
 Show that line to the builder every time. Nothing sits between two steps, and no combination breaks a principle. If
 the builder pins two axes that no third axis can reconcile (pillow corners and heavy borders), the tool refuses and
 names the constraint; ask which one gives way.

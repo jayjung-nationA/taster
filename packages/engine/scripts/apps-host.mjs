@@ -1,8 +1,10 @@
 // A minimal MCP Apps host for checks and screenshots: it does what the spec (2026-01-26) asks of a host and nothing
 // more. It calls the tool through a real MCP client, reads the ui:// resource the tool names, loads the HTML in a
-// sandboxed iframe (allow-scripts only, an opaque origin like the hosts use), answers ui/initialize with a host context
-// in the host's theme, sends tool-input then tool-result, forwards the widget's tools/call to the server, and records
-// ui/message, ui/update-model-context and size changes so a check can read what a click sent back.
+// sandboxed iframe (allow-scripts only, an opaque origin like the hosts use) under the content security policy the
+// resource's _meta.ui.csp allows and nothing else, answers ui/initialize with a host context in the host's theme (and
+// any @font-face the host declares, styles.css.fonts), sends tool-input then tool-result, forwards the widget's
+// tools/call to the server, and records ui/message (refusing the shapes Claude's host refuses), ui/update-model-context
+// and size changes so a check can read what a click sent back.
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 
@@ -48,7 +50,7 @@ const HOST_PAGE = (theme) => `<!doctype html><html><head><meta charset="utf-8"><
  * Call a tool and draw its widget in a fresh page.
  * @returns {Promise<{ page, frame, result, html, sent: { messages: object[], context: object[], calls: object[], sizes: object[] }, errors: string[] }>}
  */
-export async function openWidget(browser, client, { tool, args = {}, theme = 'light', viewport = { width: 760, height: 640 } }) {
+export async function openWidget(browser, client, { tool, args = {}, theme = 'light', viewport = { width: 760, height: 640 }, fonts = '', result: given = null }) {
   const { tools } = await client.listTools();
   const def = tools.find((t) => t.name === tool);
   if (!def) throw new Error(`no tool ${tool}`);
@@ -57,9 +59,15 @@ export async function openWidget(browser, client, { tool, args = {}, theme = 'li
   const resource = await client.readResource({ uri });
   const entry = resource.contents.find((c) => c.uri === uri);
   if (entry?.mimeType !== UI_MIME) throw new Error(`${uri} is ${entry?.mimeType}, not ${UI_MIME}`);
-  const result = await client.callTool({ name: tool, arguments: args });
+  const result = given || (await client.callTool({ name: tool, arguments: args }));
+  const domains = (entry._meta?.ui?.csp?.resourceDomains || []).join(' ');
+  const csp = `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' ${domains}; font-src data: ${domains}; img-src data: ${domains}; connect-src ${domains || "'none'"}`;
+  const html = entry.text.replace(/<head>/i, `<head><meta http-equiv="Content-Security-Policy" content="${csp}">`);
 
   const page = await browser.newPage({ viewport });
+  // A check runs offline and the same every time: a typeface stylesheet a widget asks Google Fonts for comes back empty,
+  // so a face that is not on the machine stays not loaded instead of depending on the network.
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => {
@@ -75,7 +83,7 @@ export async function openWidget(browser, client, { tool, args = {}, theme = 'li
   });
   await page.setContent(HOST_PAGE(theme));
   await page.evaluate(
-    ({ html, tool, args, result, theme, styles, def }) => {
+    ({ html, tool, args, result, theme, styles, def, fonts }) => {
       document.getElementById('call').textContent = `${tool}(${JSON.stringify(args)})`;
       const iframe = document.getElementById('app');
       const post = (msg) => iframe.contentWindow.postMessage({ jsonrpc: '2.0', ...msg }, '*');
@@ -91,7 +99,7 @@ export async function openWidget(browser, client, { tool, args = {}, theme = 'li
               protocolVersion: '2026-01-26',
               hostInfo: { name: 'taster-apps-host', version: '0.0.1' },
               hostCapabilities: { serverTools: {}, message: {}, updateModelContext: {} },
-              hostContext: { theme, styles: { variables: styles }, displayMode: 'inline', availableDisplayModes: ['inline'], toolInfo: { tool: def } },
+              hostContext: { theme, styles: { variables: styles, ...(fonts ? { css: { fonts } } : {}) }, displayMode: 'inline', availableDisplayModes: ['inline'], toolInfo: { tool: def } },
             });
             break;
           case 'ui/notifications/initialized':
@@ -131,7 +139,7 @@ export async function openWidget(browser, client, { tool, args = {}, theme = 'li
       });
       iframe.srcdoc = html;
     },
-    { html: entry.text, tool, args, result, theme, styles: STYLES[theme], def },
+    { html, tool, args, result, theme, styles: STYLES[theme], def, fonts },
   );
   const frameHandle = await page.waitForSelector('#app');
   const frame = await frameHandle.contentFrame();

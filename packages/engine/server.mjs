@@ -31,6 +31,9 @@ import * as live from './live.mjs';
 import { applyStep, checkScreen, nextStep, planFromExtract, planPath, planRelative, readPlan, writePlan } from './plan.mjs';
 import * as sys from './system.mjs';
 import { pickTone, toneUrl } from './tone.mjs';
+import { registerWidgets, widgetMeta, withWidget } from './apps/apps.mjs';
+import { brandCandidates } from './colors.mjs';
+import { STEPS } from '../../data/taxonomy/axes.mjs';
 import { readFirstScreen } from './tone-capture.mjs';
 
 const json = (value) => ({ type: 'text', text: JSON.stringify(value, null, 2) });
@@ -61,6 +64,7 @@ const MISSING = {
   failed: 'the site did not open in time',
 };
 
+const STILL_TTL = 30 * 60 * 1000;
 const VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 const HEX = /^#?[0-9a-fA-F]{6}$/;
 const readOnly = { readOnlyHint: true, idempotentHint: true };
@@ -302,6 +306,15 @@ export function createServer({ remote } = {}) {
     server.registerTool = (name, config, handler) => register(name, config, live.tracked(name, handler, () => ({ ...agent, client: server.server.getClientVersion()?.name ?? null })));
   }
 
+  // MCP Apps: the widget pages and their picture tool. Tone first screens live here, in memory, up to 30 minutes.
+  const toneStills = new Map();
+  registerWidgets(server, {
+    toneStill: (id) => {
+      const v = toneStills.get(id);
+      return v && Date.now() - v.at <= STILL_TTL ? v : null;
+    },
+  });
+
   // The opening question every session starts with. The text lives in the skill so both say the same thing.
   server.registerPrompt(
     'start',
@@ -522,6 +535,48 @@ export function createServer({ remote } = {}) {
     brand: z.string().regex(HEX).optional().describe('brand color as hex, for the live links (and the render in preview_component)'),
   };
 
+  server.registerTool(
+    'pick_brand_color',
+    {
+      title: 'Pick the brand color',
+      description:
+        `Five or six brand color candidates to choose from by eye: around the brand site's own color (target), a hex the builder gave (hex), or a few words ("deep blue", "차분한 초록") (hint); with none of them, six distinct hues. Each comes with the text color that reads on it and whether it works as text on a light and a dark page. In a host that draws MCP Apps the user picks in a swatch widget and the pick arrives as their next message ("Brand color: #..."); elsewhere, list the swatches and ask which number. ${PAGE_DATA}`,
+      inputSchema: {
+        hex: z.string().regex(HEX).optional().describe('a color the builder already has, as hex'),
+        hint: z.string().max(120).optional().describe('the builder\'s words for the color, in any language'),
+        target: z.string().optional().describe(remote ? 'public http(s) URL of the brand site' : 'the brand site: URL or local HTML file'),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+      _meta: widgetMeta('brand-color'),
+    },
+    guard(async ({ hex, hint, target }) => {
+      let siteColor = null;
+      if (target) {
+        if (remote && !remote.brand) throw new Error('This server reads no brand from a site; pass hex or hint.');
+        try {
+          const theme = remote ? await remote.brand(target) : brandTheme(await extract(target));
+          siteColor = theme?.source?.color || theme?.tokens?.['--brand'] || null;
+        } catch (err) {
+          const out = failed('brand_theme', err, { remote: Boolean(remote) });
+          return { ...out, content: out.content.map((c) => ({ ...c, text: c.text.replace(/^brand_theme failed/, 'pick_brand_color failed') })) };
+        }
+      }
+      const base = hex ? `#${hex.replace('#', '')}` : siteColor && HEX.test(siteColor) ? siteColor : null;
+      const set = brandCandidates({ hex: base, hint });
+      const source =
+        set.from === 'hex' ? (hex ? `Around ${set.base}, the color you gave.` : `Around ${set.base}, the brand color read from the site.`)
+          : set.from === 'hint' ? `From your words: ${hint}.`
+          : target ? 'The site shows no solid brand color, so six distinct hues to start from.'
+          : 'No color named yet, so six distinct hues to start from.';
+      const lines = set.candidates.map((c, i) => `${i + 1}. ${c.name} ${c.hex}: ${c.why}; text on it ${c.onText} (${c.onTextContrast}:1); as text ${c.textOnLight ? 'readable' : 'too light'} on a light page, ${c.textOnDark ? 'readable' : 'too dark'} on a dark page.`);
+      const content = [
+        { type: 'text', text: `${source} ${set.candidates.length} candidates:\n${lines.join('\n')}` },
+        { type: 'text', text: 'Ask which number is closest, or what to change (deeper, warmer, less saturated), and call pick_brand_color again with that hint. When they choose, the hex is the brand color: pass it as brand to browse_components and preview_component, and keep it for design_system.' },
+      ];
+      return withWidget(server, { content }, { kind: 'brand-color', from: set.from, source, candidates: set.candidates });
+    }),
+  );
+
   // The filters take the taxonomy's own ids, so a client sees the choices and an unknown id is refused up front.
   const tax = loadTaxonomy();
   const idsOf = (list) => list.map((x) => x.id);
@@ -542,6 +597,7 @@ export function createServer({ remote } = {}) {
         ...lookInput,
       },
       annotations: readOnly,
+      _meta: widgetMeta('components'),
     },
     guard(async ({ theme = 'dark', brand, limit = 6, ...filters }) => {
       const found = browseComponents({ ...filters, limit });
@@ -556,7 +612,13 @@ export function createServer({ remote } = {}) {
         content.push({ type: 'image', mimeType: 'image/jpeg', data: readFileSync(previewPath(c.id, theme)).toString('base64') });
       });
       content.push({ type: 'text', text: 'Ask the user which number they like, or what is off about all of them. For the brand on one, call preview_component. Do not write code until they choose.' });
-      return { content };
+      return withWidget(server, { content }, {
+        kind: 'components',
+        theme,
+        brand: brand || null,
+        board: boardUrl(found.map((c) => c.id), look),
+        candidates: found.map((c, i) => ({ n: i + 1, id: c.id, category: c.categoryName, summary: c.summary || '', fixes: c.fixes, live: componentUrl(c.id, look) })),
+      });
     }),
   );
 
@@ -629,6 +691,7 @@ export function createServer({ remote } = {}) {
         ...lookInput,
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
+      _meta: widgetMeta('tone-map'),
     },
     guard(async ({ x, y, like, genre, limit = 4, shots = true, typeface, fontCss = [], theme = 'dark', brand }) => {
       let spot = { x, y };
@@ -684,7 +747,21 @@ export function createServer({ remote } = {}) {
         if (browser) await browser.close();
       }
       content.push({ type: 'text', text: 'Ask the user which reference is closest, or which way to move (more personality, more commercial, calmer, louder). Call pick_tone again with the new spot, or with like set to a reference. Once they agree, carry the tokens into preview_component and the build.' });
-      return { content };
+      // The first screens stay in this process for the widget, never on disk, and go after 30 minutes.
+      const now = Date.now();
+      for (const [id, shot] of Object.entries(pictures)) if (shot?.status === 'ok') toneStills.set(id, { mimeType: shot.mimeType, data: shot.data, at: now });
+      for (const [id, v] of toneStills) if (now - v.at > STILL_TTL) toneStills.delete(id);
+      return withWidget(server, { content }, {
+        kind: 'tone',
+        spot: tone.spot,
+        quadrant: tone.quadrant?.name || null,
+        genre: tone.genre?.id || null,
+        genres: tones.genres.map((g) => ({ id: g.id, name: g.name })),
+        page,
+        steps: tone.steps,
+        refs: tone.refs.map((r, i) => ({ n: i + 1, id: r.id, name: r.name, host: hostOf(r.url), url: r.url, x: r.x, y: r.y, note: r.note.en, praise: r.praise ? { on: PRAISE_ON[r.praise.on], url: r.praise.url, kind: r.praise.kind } : null, still: pictures[r.id]?.status === 'ok' })),
+        all: tones.refs.map((r) => ({ id: r.id, name: r.name, x: r.x, y: r.y, genre: r.genre || null })),
+      });
     }),
   );
 
@@ -772,6 +849,18 @@ export function createServer({ remote } = {}) {
     // Design system tools (packages/engine/system.mjs): brand and references in, balanced axes and every token out.
     const systemArg = z.union([z.string(), z.record(z.string(), z.any())]).describe('path to a taster.system.json, or the system object itself');
     const load = (s) => (typeof s === 'string' ? sys.readSystem(s) : s);
+    const SYSTEM_WAIT = 'Wait for the builder: when they move sliders or the triangle and press the button, their message names the axes and weights; call tune_system with exactly those (and the same system path when there is one).';
+    // What the system widget draws: the system, the step names per axis, which corners of the triangle have a
+    // measurement behind them, and whether the typeface is settled (no preview until it is).
+    const systemWidget = (system, { files = null, lang, summary = null } = {}) => ({
+      kind: 'system',
+      system,
+      path: files?.json || null,
+      summary,
+      snap: Object.fromEntries(Object.entries(STEPS).map(([a, steps]) => [a, { steps, names: steps.map((v) => sys.stepName(a, v)) }])),
+      sources: { brand: Boolean(system.measured?.brand), references: (system.measured?.references || []).length },
+      typeface: sys.typefaceStatus(system, { lang }),
+    });
     const weightsInput = z
       .object({ brand: z.number().min(0).optional(), references: z.number().min(0).optional(), intent: z.number().min(0).optional() })
       .strict()
@@ -802,13 +891,16 @@ export function createServer({ remote } = {}) {
           out: z.string().optional().describe('directory to write taster.system.json and theme.css'),
         },
         annotations: { openWorldHint: true },
+        _meta: widgetMeta('system'),
       },
       async ({ brand, references = [], axes, weights, typeface, lang, surface, scheme, out }) => {
         try {
           const system = await sys.designSystem({ brand: brand || null, references, intent: { axes, surface, scheme, typeface, lang }, weights: weights ?? null });
           live.emit('system', { axes: system.axes, steps: system.steps, scheme: system.scheme, tokens: Object.keys(system.tokens || {}).length });
-          const result = out ? { files: sys.writeSystem(out, system), system } : system;
-          return { content: [...typefaceLead(sys.typefaceStatus(system, { lang })), json(result)] };
+          const files = out ? sys.writeSystem(out, system) : null;
+          const result = files ? { files, system } : system;
+          const answer = { content: [...typefaceLead(sys.typefaceStatus(system, { lang })), json(result)] };
+          return withWidget(server, answer, systemWidget(system, { files, lang }), { wait: SYSTEM_WAIT });
         } catch (err) {
           return { isError: true, content: [{ type: 'text', text: `design_system failed: ${err.message}` }] };
         }
@@ -821,15 +913,37 @@ export function createServer({ remote } = {}) {
         description:
           'The exchange with the builder: move one or more axes of a design system, or move the weights of the triangle (brand, references, intent). The moved axes stay where the builder put them, the others move the least needed to keep every constraint, and the result says which moved and why (the constraint principle). With weights, every axis is first blended again from what the system measured and what the builder set, by the new weights. Tokens and theme.css are regenerated. Given a path, the files are rewritten in place.',
         inputSchema: { system: systemArg, axes: z.record(z.string(), z.number()).optional().describe('e.g. { "roundness": 1 }; required unless weights are given'), weights: weightsInput },
+        _meta: widgetMeta('system'),
       },
-      run('tune_system', async ({ system, axes = {}, weights }) => {
-        const before = load(system);
-        const next = sys.tuneSystem(before, axes, { weights: weights ?? null });
+      async (args) => {
+        const tuned = await run('tune_system', async ({ system, axes = {}, weights }) => {
+          const before = load(system);
+          const next = sys.tuneSystem(before, axes, { weights: weights ?? null });
+          const entry = next.tuned[next.tuned.length - 1];
+          const summary = entry.summary;
+          live.emit('system.tuned', { changes: entry.changes, moved: entry.moved, summary, axes: next.axes, steps: next.steps, diff: tokenDiff(before.tokens, next.tokens) });
+          if (typeof system === 'string' && existsSync(system)) return { summary, files: sys.writeSystem(dirname(system), next), system: next };
+          return { summary, system: next };
+        })(args);
+        if (tuned.isError) return tuned;
+        const body = JSON.parse(tuned.content[0].text);
+        return withWidget(server, tuned, systemWidget(body.system, { files: body.files || null, summary: body.summary }), { wait: SYSTEM_WAIT });
+      },
+    );
+    // The system widget's live preview: the same tune, in memory only (no file is written), for the widget alone.
+    server.registerTool(
+      'system_preview',
+      {
+        title: 'Preview a tune (widget)',
+        description: 'Called by the design system widget, not by the agent: the axes, steps, tokens and balance summary a tune_system with these axes and weights would give, without writing anything.',
+        inputSchema: { system: z.record(z.string(), z.any()), axes: z.record(z.string(), z.number()).optional(), weights: weightsInput },
+        annotations: { readOnlyHint: true },
+        _meta: { ui: { visibility: ['app'] } },
+      },
+      run('system_preview', async ({ system, axes = {}, weights }) => {
+        const next = sys.tuneSystem(system, axes, { weights: weights ?? null });
         const entry = next.tuned[next.tuned.length - 1];
-        const summary = entry.summary;
-        live.emit('system.tuned', { changes: entry.changes, moved: entry.moved, summary, axes: next.axes, steps: next.steps, diff: tokenDiff(before.tokens, next.tokens) });
-        if (typeof system === 'string' && existsSync(system)) return { summary, files: sys.writeSystem(dirname(system), next), system: next };
-        return { summary, system: next };
+        return { axes: next.axes, steps: next.steps, tokens: next.tokens, summary: entry.summary, moved: entry.moved, weights: next.weights || null };
       }),
     );
     server.registerTool(

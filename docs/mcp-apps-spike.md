@@ -71,6 +71,25 @@ tools/call spike_record_pick  widget-initialized:taster-apps-host
 tools/call spike_record_pick  #1B3FA8 Navy
 ```
 
+## The widgets this led to
+
+Drawn by the reference host (`node packages/engine/scripts/check-mcp-apps.mjs --shots`), which CI runs on every pull
+request: each widget in light and dark at 760 and 390 wide, clicked through, and its pick read back from the messages
+the host received.
+
+| Tool | Widget | What a pick sends |
+| --- | --- | --- |
+| `pick_brand_color` (new) | five or six swatches, each as a button and as link text on light and dark | `Brand color: #002a7d (Deep, ...)` |
+| `pick_tone` | the tone map, every reference a dot, the nearest numbered with their first screens | `Tone: move the spot to x 0.8, y 0.8 ...` or `Tone: the closest reference is ...` |
+| `design_system`, `tune_system` | the eight axes as sliders, the weighting triangle, registry parts redrawn live in the tokens (only once the typeface has drawn) | `Design system: call tune_system with axes {...} and weights {...}` |
+| `browse_components` | picture cards with a pick button and a live link each | `Component pick: 1, marketing/pricing-cards ...` |
+
+![Brand color, light](mcp-apps/brand-color-light.png)
+![Tone map, light](mcp-apps/tone-map-light.png)
+![Design system, dark](mcp-apps/system-dark.png)
+![Design system before the typeface is settled](mcp-apps/system-gate.png)
+![Components, light](mcp-apps/components-light.png)
+
 ## Decisions for the Taster widgets
 
 1. Every widget tool keeps its current text and image answer. `_meta.ui.resourceUri` is always on the tool (hosts
@@ -79,5 +98,9 @@ tools/call spike_record_pick  #1B3FA8 Navy
    `ui/update-model-context`. Server tool calls from a widget are used only for live preview data and pictures, never
    as the only way a choice gets back, and a widget that cannot reach the server still lets the user pick.
 3. Pictures do not go in `structuredContent` (the model would read them as base64 text). A widget asks for them with
-   an app-only tool (`_meta.ui.visibility: ["app"]`), and shows the link when that call is refused.
-4. Every widget is plain HTML, CSS and script inline, no external origin, so the default sandbox CSP holds.
+   an app-only tool (`widget_image`, `_meta.ui.visibility: ["app"]`), and shows the link when that call is refused.
+   The system widget's live preview data comes the same way (`system_preview`); its parts are a static snapshot of
+   registry markup (`packages/engine/apps/parts.json`, rebuilt by `build-parts.mjs`) inside the widget page.
+4. Every widget is plain HTML, CSS and script inline, no external origin, so the default sandbox CSP holds. The one
+   exception is the system widget, which may load the settled typeface from Google Fonts (declared in its
+   `_meta.ui.csp.resourceDomains`); a face that does not draw keeps the preview hidden, never shown in a fallback.
