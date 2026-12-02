@@ -14,6 +14,7 @@ keep their own license files in `node_modules` and are not repeated here.
 | The home page comparison pictures | `apps/web/public/compare/` | Taster's own example, below |
 | The Metricly example's dashboard charts and motion | `examples/metricly/after.html` | Finance Bento, below |
 | Newsreader and IBM Plex Sans, latin subsets | `examples/metricly/fonts/` | SIL Open Font License 1.1, [`examples/metricly/fonts/OFL-Newsreader.txt`](examples/metricly/fonts/OFL-Newsreader.txt) and [`examples/metricly/fonts/OFL-IBM-Plex-Sans.txt`](examples/metricly/fonts/OFL-IBM-Plex-Sans.txt) |
+| The README's Before and After pictures | `.github/assets/metricly-before.jpg`, `.github/assets/metricly-after.jpg` | Taster's own example, below |
 | Code of conduct | `.github/CODE_OF_CONDUCT.md` | Adapted from the Contributor Covenant 2.1, credited in the file |
 
 ## Motiq
@@ -133,3 +134,11 @@ Acme Ledger, the product on them, is made up: the pictures show no real site and
 trademark. They are part of this repository and covered by its MIT license. The emoji in `before.jpg` are drawn
 with Noto Color Emoji (SIL Open Font License 1.1), loaded only while rendering; the font is not part of this
 repository.
+
+## The Metricly pictures
+
+`.github/assets/metricly-before.jpg` and `metricly-after.jpg` are the first screens, 1440 wide, of
+`examples/metricly/before.html` (with Taster's outlines) and `examples/metricly/after.html`. Metricly is made up: the
+pictures show no real site and no third party name, logo or trademark. The before page was written by a Claude Code
+session from a one-line prompt (`examples/metricly/README.md`); both pages and the pictures are part of this
+repository and covered by its MIT license.
