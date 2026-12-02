@@ -44,4 +44,4 @@ order, by the owner. Version 0.2.0.
   `npx @makim-414/taster lint ...` and `npx @makim-414/taster add ...`, and the clone and `npm ci` lines that only
   served them go. Do the same for the install lines on the web (the component pages and the board), and say in the
   READMEs that the package is published.
-- The hosted MCP (`https://taster-six.vercel.app/api/mcp`) and `/bookmarklet` are already live from `main`.
+- The hosted MCP (`/api/mcp` on the hosted site) and `/bookmarklet` are already live from `main`.

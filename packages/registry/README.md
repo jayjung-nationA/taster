@@ -24,7 +24,7 @@ It follows every relative import (helpers such as `_cn.ts` and `_url.ts`, other 
 `tokens.css`, `tailwind-preset.cjs` and `THIRD_PARTY_NOTICES.md`, puts Taster's own MIT license next to them as
 `TASTER_LICENSE.txt`, prints the npm packages to install, and leaves any file you changed alone unless you pass
 `--overwrite`. `--dir` is relative to the folder you run it in. To read the component files from the hosted copy
-instead of the clone, add `--from https://taster-six.vercel.app` (the same files, served at `/r/<id>.json`;
+instead of the clone, add `--from <site>` with the address of a hosted copy of the site (the same files, served at `/r/<id>.json`;
 `/r/index.json` lists the ids); the command itself still runs from the clone. The npm package will replace the clone
 once it is published (`RELEASING.md`).
 

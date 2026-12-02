@@ -33,15 +33,14 @@ npx skills add https://github.com/makim-414/taster --skill taster
 
 It works in any agent that reads `SKILL.md` (Claude Code, Codex, Cursor and others) and gives it the rules, the
 patterns and the in-page detector (`data/detect.js`) to run with the agent's own browser tool. The engine comes from
-the plugin above, the [hosted MCP server](#use-without-installing-hosted-mcp) (diagnosis and brand on public
-addresses, without the design system and screen tools) or a clone.
+the plugin above or a clone.
 
 **A clone: the command line, source lint, `add` and the MCP server in other clients.** It needs Node.js 22 or later
 and git, and Google Chrome or Playwright's Chromium for anything that opens a page:
 [Install in detail](#install-in-detail).
 
-The first thing to ask: [Start](#start). The command line, source lint, the GitHub Action, the hosted MCP server and
-the extension: [Use](#use).
+The first thing to ask: [Start](#start). The command line, source lint, the GitHub Action and the
+extension: [Use](#use).
 
 ## Install in detail
 
@@ -140,9 +139,9 @@ node /path/to/taster/packages/engine/cli.mjs add blocks/button blocks/citations 
 ```
 
 Copies each component with every file it imports and the token files into `--dir`, relative to the folder you run it
-in, with Taster's MIT license next to them; no shadcn or other CLI involved. `--from https://taster-six.vercel.app`
-reads the component files from the hosted copy instead of the clone; the command itself still runs from the clone
-until the npm release. See [packages/registry/README.md](../packages/registry/README.md).
+in, with Taster's MIT license next to them; no shadcn or other CLI involved. `--from <site>`
+reads the component files from a hosted copy of the site instead of the clone; the command itself still runs from the
+clone until the npm release. See [packages/registry/README.md](../packages/registry/README.md).
 
 Then import `src/components/taster/tokens.css` once at your app root and give Tailwind the preset. A config at the app
 root, named `.cjs` so `require` works in an app whose `package.json` says `"type": "module"`:
@@ -186,7 +185,6 @@ product screen hero, utility and density). It answers with the nearest real site
 (never written to disk, kept in server memory up to 30 minutes; a bot check, a block page or a cookie banner without a
 reject button leaves a link only), the eight axes and tokens of that spot, and Taster parts wearing them. The
 references set the direction; the parts show what Taster builds.
-[taster-six.vercel.app/tone](https://taster-six.vercel.app/tone) is the same map to drag by hand.
 
 ![The board: two candidates running live side by side, one picked](../.github/assets/board.jpg)
 
@@ -224,37 +222,14 @@ and the job summary and the SARIF say why, with no findings. A preview behind de
 lands here. Taster takes no protection bypass token and does not get past sign-in; check the build inside the job
 (`dist/index.html` above) or a preview that opens without signing in.
 
-### Check the page you are looking at (bookmarklet and extension)
+### Check the page you are looking at (extension)
 
-[taster-six.vercel.app/bookmarklet](https://taster-six.vercel.app/bookmarklet) has a bookmarklet: drag it to the
-bookmarks bar and click it on a page to outline the findings and list the rules hit. Each click loads the overlay from
-that site, but the bookmark holds the overlay's sha384 and the overlay holds those of the detector and the rule names,
-so it runs only the files it was made with; once the site has newer ones, it stops and asks you to get the bookmarklet
-again. None of these requests sends a Referer, and the findings go nowhere. The scripts still run inside the page with
-its permissions, so on banking or admin screens use the extension. A bookmarklet saved before these pinned files
-loads `/taster/overlay.js`, runs whatever the site serves there, and sends that first request with a Referer: drag
-the bookmarklet from `/bookmarklet` again.
+Load `apps/extension/` as an unpacked extension in Chrome or Edge to outline the findings on the page in front of you
+and list the rules hit. It carries the detector and the rule names inside, asks only for `activeTab` and `scripting`,
+runs only when you press its button, and sends the findings nowhere.
 
-For those screens, and for sites that block injected scripts, load `apps/extension/` as an unpacked extension in Chrome or
-Edge. It carries the same files inside, asks only for `activeTab` and `scripting`, and runs only when you press its
-button.
-
-### Use without installing (hosted MCP)
-
-The same MCP server runs at `https://taster-six.vercel.app/api/mcp` (Streamable HTTP). Add it as a remote MCP
-server and there is nothing to install:
-
-```bash
-claude mcp add --transport http taster https://taster-six.vercel.app/api/mcp
-```
-
-In Cursor, `.cursor/mcp.json`: `{ "mcpServers": { "taster": { "url": "https://taster-six.vercel.app/api/mcp" } } }`.
-claude.ai and ChatGPT take the same URL as a custom connector. The hosted server leaves out `get_findings`, `extract_content`,
-the design system tools and the screen by screen tools. `diagnose` and `brand_theme` take public http(s) URLs only,
-`preview_component` answers with a still and a live link instead of a render, and `pick_tone` opens the references
-through the same fence and links to the live parts instead of rendering them. Every tool call counts against a per
-client limit that each server instance keeps on its own. A request carries one JSON-RPC message (a batch is refused),
-and an answer over 4 MB comes back as an error instead. For local files and the full tool set, use the plugin above.
+A hosted version (a remote MCP server for claude.ai, ChatGPT and other clients, a bookmarklet and the live component
+gallery) will be listed here again once the project has its own domain.
 
 ### Use from an editor (ACP)
 

@@ -23,7 +23,7 @@ body:
         - ACP agent in an editor
         - GitHub Action
         - Bookmarklet or extension
-        - Hosted site (taster-six.vercel.app)
+        - Hosted site
         - Registry component
         - A rule flags the wrong thing or misses one
         - Documentation

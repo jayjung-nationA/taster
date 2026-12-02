@@ -9,7 +9,7 @@
 
 <img alt="지어낸 랜딩 페이지 Acme Ledger 위에서 일하는 Taster: 진단 에이전트가 고치기 전 페이지의 슬롭 자리마다 테두리를 치고, 컴포넌트와 재구성 에이전트가 고친 페이지를 레이어 순서대로 쌓고, 마지막에 두 페이지를 Before 와 After 로 나란히 보여 줌" src=".github/assets/demo.webp" width="100%">
 
-[사이트](https://taster-six.vercel.app) | [실제로 보기](https://taster-six.vercel.app/demo) | [부품](https://taster-six.vercel.app/components) | [규칙](data/rules/RULES.md) | [패턴](data/patterns/README.md) | [안내서](docs/guide.ko.md) | [변경 기록](CHANGELOG.md)
+[규칙](data/rules/RULES.md) | [패턴](data/patterns/README.md) | [안내서](docs/guide.ko.md) | [변경 기록](CHANGELOG.md)
 
 ## <a id="스킬"></a>설치
 
@@ -36,7 +36,7 @@ Node.js 22 이상과 Google Chrome 이나 Playwright 의 Chromium 이 필요합�
 npx skills add https://github.com/makim-414/taster --skill taster
 ```
 
-명령줄, 원격 MCP 서버, GitHub Action, 확장 등 다른 모든 방법은 [안내서](docs/guide.ko.md) 에 있습니다.
+명령줄, GitHub Action, 확장 등 다른 모든 방법은 [안내서](docs/guide.ko.md) 에 있습니다.
 
 ## 들어 있는 것
 
@@ -49,13 +49,6 @@ npx skills add https://github.com/makim-414/taster --skill taster
   <source media="(prefers-color-scheme: light)" srcset=".github/assets/components.light.jpg">
   <img alt="registry 의 Taster 부품 여섯 개를 3열 2줄로 놓은 그림: 요금제 표, 활동 기록, 대화 스레드, 장바구니, 설정 섹션, 아코디언" src=".github/assets/components.light.jpg">
 </picture>
-
-설치 없이 써 보기: https://taster-six.vercel.app 에 주소를 넣으면 데스크톱과 폰 폭 캡처 위에 걸린 규칙을
-표시해 줍니다.
-
-**[부품 갤러리 보기](https://taster-six.vercel.app/components).** 모든 부품이 실제로 돌아갑니다. 눌러 보고, 내 브랜드 색을 입혀 보고,
-내 사이트에서 브랜드를 읽어 오고, 몇 개를 나란히 놓고 비교할 수 있습니다. 호스팅 화면은 지금 한국어로만 나오고,
-비교 화면이 에이전트에게 넘길 글은 브라우저 언어를 따릅니다.
 
 ## 하는 일
 
@@ -80,7 +73,7 @@ npx skills add https://github.com/makim-414/taster --skill taster
 
 프론트엔드에서 AI 티가 나는 곳(슬롭)을 찾고, 그 자리를 같은 일을 더 잘하는 패턴으로 갈아 끼우거나, 처음부터 슬롭 없이 화면을 짓습니다.
 
-[사이트](https://taster-six.vercel.app) | [부품](https://taster-six.vercel.app/components) | [규칙](data/rules/RULES.md) | [패턴](data/patterns/README.md) | [변경 기록](CHANGELOG.md) | [기여 안내](CONTRIBUTING.md)
+[규칙](data/rules/RULES.md) | [패턴](data/patterns/README.md) | [변경 기록](CHANGELOG.md) | [기여 안내](CONTRIBUTING.md)
 
 | 고치기 전 | 고친 뒤 |
 |---|---|
@@ -116,7 +109,7 @@ MCP 도구: `design_system`, `tune_system`, `system_for_category`. 측정값이 
 
 ## 개인정보
 
-호스팅 사이트(https://taster-six.vercel.app, 원격 MCP 서버 포함)에는 분석 스크립트와 쿠키가 없습니다. 넣은 주소와
+호스팅 사이트(원격 MCP 서버 포함)에는 분석 스크립트와 쿠키가 없습니다. 넣은 주소와
 돌려준 결과를 저장하지 않습니다. 열지 못한 페이지는 주소가 아니라 호스트 이름만 오류 기록에 남습니다. 진단 화면은 주소를
 링크의 `#url=` 뒤에 두는데, 브라우저는 이 부분을 보내지 않으므로 새로고침하거나 링크를 나눠도 주소가 요청에 실리지
 않습니다. 속도 제한에 쓰는 IP 주소는 서버 메모리에만 있다가 인스턴스가 다시 뜨면 사라집니다. 톤 지도가 여는 첫 화면(다른

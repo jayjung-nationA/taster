@@ -9,7 +9,7 @@ without it.
 
 <img alt="Taster at work on Acme Ledger, a made-up landing page: diagnose agents outline every slop spot on the before page, component and rebuild agents build the after page layer by layer, and the clip ends on the two pages side by side, labeled Before and After" src=".github/assets/demo.webp" width="100%">
 
-[Live site](https://taster-six.vercel.app) | [Watch it live](https://taster-six.vercel.app/demo) | [Components](https://taster-six.vercel.app/components) | [Rules](data/rules/RULES.md) | [Patterns](data/patterns/README.md) | [Guide](docs/guide.md) | [Changelog](CHANGELOG.md)
+[Rules](data/rules/RULES.md) | [Patterns](data/patterns/README.md) | [Guide](docs/guide.md) | [Changelog](CHANGELOG.md)
 
 ## <a id="skill"></a>Install
 
@@ -36,7 +36,7 @@ It needs Node.js 22 or later and Google Chrome or Playwright's Chromium. The ski
 npx skills add https://github.com/makim-414/taster --skill taster
 ```
 
-The command line, the hosted MCP server, the GitHub Action, the extension and every other way in:
+The command line, the GitHub Action, the extension and every other way in:
 [Guide](docs/guide.md).
 
 ## What you get
@@ -50,10 +50,6 @@ The command line, the hosted MCP server, the GitHub Action, the extension and ev
   <source media="(prefers-color-scheme: light)" srcset=".github/assets/components.light.jpg">
   <img alt="Six Taster components from the registry in three columns and two rows: a plan table, an activity feed, a chat thread, a cart, a settings section and an accordion" src=".github/assets/components.light.jpg">
 </picture>
-
-**[Browse the components](https://taster-six.vercel.app/components).** Every one runs live: click it, recolor it with your
-brand or read the brand from your site, and put a few side by side. The hosted pages are in Korean for now; the
-sentence the board writes for your agent follows your browser's language.
 
 ## What it does
 
@@ -114,7 +110,7 @@ to tokens: `skills/taster/references/system.md`.
 
 ## Privacy
 
-The hosted site (https://taster-six.vercel.app, its hosted MCP server included) has no analytics scripts and sets no
+The hosted site (its hosted MCP server included) has no analytics scripts and sets no
 cookies. It does not store the addresses you give it or the results it sends back. When a page cannot be opened, the
 error log keeps its host name, not the address. The diagnosis page keeps the address after `#url=`, a part of the link
 that browsers do not send, so a reload or a shared link does not put it in a request. The rate limits keep client IP
