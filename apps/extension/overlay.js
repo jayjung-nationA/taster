@@ -146,7 +146,7 @@
     });
     var f = document.createElement('div');
     f.className = 'f';
-    f.innerHTML = 'Measured in this tab only. Fixes and patterns: <a href="https://taster-six.vercel.app" target="_blank" rel="noopener noreferrer">taster-six.vercel.app</a>';
+    f.innerHTML = 'Measured in this tab only. Fixes and patterns: <a href="https://github.com/makim-414/taster" target="_blank" rel="noopener noreferrer">github.com/makim-414/taster</a>';
     p.append(h, s, ul, f);
     root.appendChild(p);
     document.documentElement.appendChild(host);

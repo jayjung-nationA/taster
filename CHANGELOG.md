@@ -80,6 +80,10 @@ All notable changes to Taster are recorded here. The format follows
 
 ### Changed
 
+- The hosted site's address is out of the READMEs, the guide, the skill and the extension until the project has its own
+  domain. The hosted MCP server and the bookmarklet are no longer documented for now; the extension, the plugin and a
+  clone cover the same checks. The site itself and the code defaults that point at it are unchanged.
+
 - /demo: the two crews look like the two pages. Diagnose agents run in loud colors, each its own hue turned off the
   danger color; rebuild agents keep to quiet tones (paper, silver and a blue turned off the ink, in turn), each edged in
   the other end of the scale so it reads on a dark page or a light one; the system cursor wears the blue. Each label

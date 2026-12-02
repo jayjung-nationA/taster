@@ -32,13 +32,13 @@ npx skills add https://github.com/makim-414/taster --skill taster
 ```
 
 `SKILL.md` 를 읽는 모든 에이전트(Claude Code, Codex, Cursor 등)에서 돌고, 규칙, 패턴, 페이지 안에서 도는 검사기
-(`data/detect.js`)를 줍니다. 검사기는 에이전트의 브라우저 도구로 실행합니다. 엔진은 위의 플러그인,
-[원격 MCP 서버](#설치-없이-쓰기-원격-mcp)(공개 주소의 진단과 브랜드. 디자인 시스템과 화면 도구는 없음), 또는 클론에서 옵니다.
+(`data/detect.js`)를 줍니다. 검사기는 에이전트의 브라우저 도구로 실행합니다. 엔진은 위의 플러그인이나
+클론에서 옵니다.
 
 **클론: 명령줄, 소스 린트, `add`, 다른 클라이언트의 MCP 서버.** Node.js 22 이상과 git, 페이지를 여는 기능에는 Google
 Chrome 이나 Playwright 의 Chromium 이 필요합니다. [자세한 설치](#자세한-설치) 에 있습니다.
 
-처음 할 말은 [시작](#시작) 에 있습니다. 명령줄, 소스 린트, GitHub Action, 원격 MCP 서버, 확장은 [쓰기](#쓰기) 에
+처음 할 말은 [시작](#시작) 에 있습니다. 명령줄, 소스 린트, GitHub Action, 확장은 [쓰기](#쓰기) 에
 있습니다.
 
 ## 자세한 설치
@@ -137,8 +137,8 @@ node /path/to/taster/packages/engine/cli.mjs add blocks/button blocks/citations 
 ```
 
 부품마다 그 부품이 import 하는 파일과 토큰 파일을 함께, 명령을 실행한 폴더 기준 `--dir` 아래로 복사하고, Taster 의
-MIT 라이선스도 옆에 둡니다. shadcn 같은 다른 CLI 는 필요 없습니다. `--from https://taster-six.vercel.app` 를 붙이면
-부품 파일을 클론 대신 호스팅 사본에서 읽지만, npm 게시 전까지 명령 자체는 클론에서 실행합니다. 자세한 내용은
+MIT 라이선스도 옆에 둡니다. shadcn 같은 다른 CLI 는 필요 없습니다. `--from <사이트 주소>` 를 붙이면
+부품 파일을 클론 대신 호스팅된 사이트 사본에서 읽지만, npm 게시 전까지 명령 자체는 클론에서 실행합니다. 자세한 내용은
 [packages/registry/README.md](../packages/registry/README.md).
 
 그다음 `src/components/taster/tokens.css` 를 앱 루트에서 한 번 import 하고 Tailwind 에 프리셋을 줍니다. 설정 파일은 앱
@@ -180,7 +180,7 @@ Tailwind v3 는 이 파일을 그대로 읽습니다. Tailwind v4 는 `@config` 
 그 결 안에서)을 받아(결: 긱·개발자, 에디토리얼·세리프, 일러스트·장난, 제품 사진 히어로, 제품 화면 히어로, 실용·밀도),
 가까운 실제 사이트의 첫 화면(요청할 때 열고, 디스크에 쓰지 않으며 서버 메모리에만 최대 30분. 봇 확인, 차단 화면, 거부
 단추가 없는 쿠키 창은 링크만), 그 위치의 8개 축과 토큰, 그 토큰을 입은 Taster 부품을 보여 줍니다. 레퍼런스는 방향이고,
-부품이 실제로 받게 될 화면입니다. [톤 고르기](https://taster-six.vercel.app/tone) 화면에서 직접 점을 옮겨 볼 수 있습니다.
+부품이 실제로 받게 될 화면입니다.
 
 ![비교 화면: 후보 두 개가 나란히 실제로 돌아가고 하나를 고른 화면](../.github/assets/board.jpg)
 
@@ -216,35 +216,14 @@ SARIF 에 이유를 적으며 발견은 없습니다. 배포 보호가 켜진 �
 보호 우회 토큰을 받지 않고 로그인을 넘지 않습니다. 작업 안에서 만든 빌드(위의 `dist/index.html`)나 로그인 없이
 열리는 프리뷰를 재세요.
 
-### 보고 있는 페이지 재기 (북마클릿과 확장)
+### 보고 있는 페이지 재기 (확장)
 
-[taster-six.vercel.app/bookmarklet](https://taster-six.vercel.app/bookmarklet) 의 북마클릿을 북마크 막대로 끌어 두고
-재고 싶은 페이지에서 누르면, 걸린 곳에 테두리를 치고 규칙 목록을 띄웁니다. 누를 때마다 그 사이트에서 오버레이를 받지만,
-북마크가 오버레이의 sha384 를, 오버레이가 검사기와 규칙 이름 파일의 sha384 를 들고 있어서 만든 때의 파일만 실행합니다.
-사이트의 파일이 새것으로 바뀌면 실행하지 않고 북마클릿을 다시 받으라고 알립니다. 이 요청들은 Referer 를 보내지 않고,
-측정 결과는 어디로도 보내지 않습니다. 스크립트는 그 페이지 안에서 그 페이지 권한으로 돌므로 은행·관리자 화면에서는
-확장을 쓰세요. 고정 파일 이전에 저장한 북마클릿은 `/taster/overlay.js` 를 받아 그 사이트가 지금 주는 것을 실행하고,
-그 첫 요청에는 Referer 가 붙습니다. `/bookmarklet` 에서 북마클릿을 다시 끌어 두세요.
+`apps/extension/` 폴더를 크롬이나 엣지에 압축해제 확장으로 불러오면, 보고 있는 페이지에서 걸린 곳에 테두리를 치고 규칙
+목록을 띄웁니다. 검사기와 규칙 이름 파일을 확장 안에 들고 있고, `activeTab`, `scripting` 권한만 쓰며, 단추를 누른 때만
+동작하고, 측정 결과는 어디로도 보내지 않습니다.
 
-그런 화면이나 외부 스크립트를 막는 사이트에서는 `apps/extension/` 폴더를 크롬이나 엣지에 압축해제 확장으로 불러오세요.
-같은 파일을 확장 안에 들고 있고, `activeTab`, `scripting` 권한만 쓰며, 단추를 누른 때만 동작합니다.
-
-### 설치 없이 쓰기 (원격 MCP)
-
-같은 MCP 서버가 `https://taster-six.vercel.app/api/mcp` 에서 돌아갑니다(Streamable HTTP). 원격 MCP 서버로 넣으면
-설치할 것이 없습니다.
-
-```bash
-claude mcp add --transport http taster https://taster-six.vercel.app/api/mcp
-```
-
-Cursor 는 `.cursor/mcp.json` 에 `{ "mcpServers": { "taster": { "url": "https://taster-six.vercel.app/api/mcp" } } }`.
-claude.ai 와 ChatGPT 는 같은 주소를 사용자 지정 커넥터로 넣습니다. 원격 서버에는 `get_findings`, `extract_content`, 디자인 시스템
-도구, 화면 단위 도구가 없습니다. `diagnose` 와 `brand_theme` 는 공개 http(s) 주소만 받고, `preview_component` 는 그리는
-대신 정지 화면과 실행 링크를 돌려주며, `pick_tone` 은 같은 울타리를 거쳐 레퍼런스를 열고 부품은 그리는 대신 실행
-링크로 줍니다. 모든 도구 호출은 사용자별 한도에 들어가고, 이 한도는 서버 인스턴스마다 따로 셉니다. 요청 하나에는
-JSON-RPC 메시지 하나만 받고(묶음은 거부), 4 MB 를 넘는 답은 오류로 바꿔 돌려줍니다. 로컬 파일과 전체 도구는 위의
-플러그인으로 쓰세요.
+호스팅 버전(claude.ai, ChatGPT 등에 넣는 원격 MCP 서버, 북마클릿, 부품 갤러리)은 프로젝트 도메인이 생기면 여기에 다시
+적습니다.
 
 ### 에디터에서 쓰기 (ACP)
 

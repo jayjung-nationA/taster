@@ -50,13 +50,10 @@ Data this skill reads (all inside this folder):
 
 This folder holds the rules, the patterns, the taxonomy, the component list and the in-page detector
 (`data/detect.js`, next to this SKILL.md). Diagnosis in a real browser, brand, the design system, the screen plan
-and the component code come from the engine, in one of three ways:
+and the component code come from the engine, in one of two ways:
 
 - The Claude Code plugin (`/plugin marketplace add makim-414/taster`, then `/plugin install taster@taster`): this
   skill and the local MCP server together.
-- The hosted MCP server, `https://taster-six.vercel.app/api/mcp` (Streamable HTTP, nothing to install). It opens
-  public http(s) addresses only and has no `extract_content`, `design_system`, `tune_system`,
-  `system_for_category`, `check_consistency`, `plan_screens`, `plan_next` or `plan_update`.
 - A clone of the repository, for the command line, source lint and the local MCP server in any client. With the
   plugin, or when this skill sits inside a clone, the clone is already there: the folder two levels above this one,
   which holds `packages/engine/`. Otherwise:

@@ -50,7 +50,7 @@ sign-in.
   any local `.html`, `.htm`, `.xhtml` or `.svg` file the user's account can read is opened; other local files are
   refused.
 - `TASTER_WEB_URL=<url>`: where the component, board and tone map links that the MCP tools give point, default
-  `https://taster-six.vercel.app`, for a self-hosted copy of the site.
+  the hosted Taster site, for a self-hosted copy of the site.
 
 What the local tools can reach (addresses, files, what they write) is in
 [SECURITY.md](../../SECURITY.md#what-the-local-tools-can-reach).

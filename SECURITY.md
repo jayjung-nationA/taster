@@ -36,8 +36,8 @@ In scope:
 - The local MCP server and ACP agent (`packages/engine/mcp.mjs`, `packages/engine/acp.mjs`, both started by `packages/engine/start.mjs`).
 - The command line (`packages/engine/cli.mjs`, `packages/engine/taster.mjs`), including `lint`, `add` and `export`.
 - The live viewer hub, `taster watch` (`packages/engine/watch.mjs`, `packages/engine/live.mjs`, `packages/engine/viewer/`).
-- The hosted site at https://taster-six.vercel.app and its routes `/api/diagnose`, `/api/brand` and `/api/mcp`.
-- The bookmarklet (https://taster-six.vercel.app/bookmarklet) and the browser extension (`apps/extension/`).
+- The hosted site and its routes `/api/diagnose`, `/api/brand` and `/api/mcp`.
+- The bookmarklet the hosted site serves at `/bookmarklet` and the browser extension (`apps/extension/`).
 - The GitHub Action (`action.yml`).
 - The registry components that `add` copies into your app (`packages/registry/src/`), for example markup injected through a
   prop.
@@ -114,7 +114,7 @@ takes no file paths and writes no files. A way through that fence is in scope.
 
 ## Bookmarklet and extension
 
-Each click on the bookmarklet loads `https://taster-six.vercel.app/taster/<version>-<hash>/overlay.js` with the sha384
+Each click on the bookmarklet loads `/taster/<version>-<hash>/overlay.js` from the hosted site with the sha384
 the bookmark was made with (Subresource Integrity), and that overlay loads the detector and the rule names from the same
 folder, each pinned to its own sha384, so a changed file does not run. None of these requests carries the address of
 the page you are on. The scripts run in that page with its permissions, including pages where you are signed in, and
