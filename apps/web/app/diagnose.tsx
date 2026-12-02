@@ -132,22 +132,22 @@ export function Diagnose({ ruleCount }: { ruleCount: number }) {
         <NotDiagnosed refused={state.refused} sectionRef={resultRef} />
       ) : (
         <section className="sample" aria-labelledby="sample-title">
-          {/* apps/web/scripts/compare/render.mjs draws both pictures from examples/rebuild, a made-up product. */}
+          {/* apps/web/scripts/compare/render.mjs --example metricly draws both pictures from examples/metricly, a made-up product. */}
           <h2 id="sample-title">Taster 의 재구성 예시</h2>
           <p className="sample-lede">
-            저장소의 examples/rebuild 에 있는 가상의 서비스 Acme Ledger 입니다. 왼쪽은 AI 가 자주 남기는 흔적을 모아 만든 예시 페이지를 Taster 로 잰 화면으로, 빨간 테두리가 규칙에 걸린 곳입니다. 오른쪽은 Taster 가 같은 내용을 규칙대로 다시 지은 판입니다. 가운데 선을 좌우로 끌어 보세요.
+            저장소의 examples/metricly 에 있는 가상의 서비스 Metricly 입니다. 왼쪽은 깨끗한 Claude Code 세션이 한 줄 프롬프트로 만든 첫 판을 Taster 로 잰 화면으로, 빨간 테두리가 규칙에 걸린 곳입니다. 오른쪽은 같은 말과 숫자로 다시 지은 판입니다. 가운데 선을 좌우로 끌어 보세요.
           </p>
           <CompareReveal
-            label="Taster 재구성 예시의 고치기 전과 다시 지은 판 비교"
-            before={{ src: '/compare/before.jpg', alt: 'Acme Ledger 예시 페이지의 첫 화면. 보라 그라디언트 바탕, 이모지가 든 알약 공지, 대문자 넓은 자간 머리말, 그라디언트 글자와 이탤릭 세리프 한 단어가 섞인 제목, 엠대시 문장, 빛 번짐 버튼, 이모지 타일 카드 세 장과 틴트 알약 배지. 걸린 요소마다 빨간 테두리' }}
-            after={{ src: '/compare/after.jpg', alt: '같은 내용을 다시 지은 첫 화면. 어두운 바탕의 두 단 구성으로, 왼쪽에 뒷구절을 회색으로 둔 제목과 설명, 버튼 하나와 글자 링크, 오른쪽에 아이콘 카드 대신 기능을 행으로 담은 얇은 테두리 패널 하나' }}
+            label="Metricly 고치기 전과 다시 지은 판 비교"
+            before={{ src: '/compare/metricly/before.jpg', alt: 'Metricly 첫 판: 연보라 빛 번짐 위 가운데 정렬 히어로, 제목 위 New 알약, 남색으로 칠한 제목 두 단어, 버튼 두 개, 카드 안에 카드로 그린 대시보드. 걸린 곳마다 빨간 테두리.' }}
+            after={{ src: '/compare/metricly/after.jpg', alt: '다시 지은 Metricly: 어두운 무대 왼쪽에 세리프 제목, 오른쪽에 짧은 글과 버튼 하나, 그 아래 오른쪽 끝으로 잘려 나가는 실제 대시보드와 그 위에 떠 있는 주간 메모.' }}
           />
           <div className="sample-captions">
-            <p>고치기 전, before.html</p>
-            <p>다시 지은 판, after.html</p>
+            <p>고치기 전: 깨끗한 Claude Code 세션이 한 줄 프롬프트로 만든 판. Taster 가 규칙 16개를 찾았습니다.</p>
+            <p>다시 지은 판: 같은 말과 숫자로 다시 지어 1440 폭과 390 폭 모두 0건.</p>
           </div>
           <p className="sample-more">
-            같은 예시를 에이전트 여럿이 진단하고, 레이어마다 다시 쌓고, 토큰을 움직이는 과정은 <a href="/demo">움직이는 데모</a>에서 볼 수 있습니다.
+            에이전트 여럿이 진단하고, 레이어마다 다시 쌓고, 토큰을 움직이는 과정은 Acme Ledger 예시로 <a href="/demo">움직이는 데모</a>에서 볼 수 있습니다.
           </p>
         </section>
       )}
