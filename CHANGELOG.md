@@ -8,6 +8,10 @@ All notable changes to Taster are recorded here. The format follows
 
 ### Added
 
+- The hosted site's home page shows more of Taster around the address field: a twelve second film, the measured rules
+  in one moving line, the steps from a finding to a fix on Metricly with registry components running live, Metricly
+  before and with Taster, seven components up close and a wall of made-up pages built to the rules. It is in English
+  and Korean, with an EN | KO toggle; English is the default and Korean follows a Korean browser.
 - `add` fits the components to an app that has its own Tailwind theme (a v4 `@theme` in its CSS, or a v3
   `tailwind.config`), so the app looks the same after it (`packages/engine/fit.mjs`). Before, the copy brought
   `tokens.css` and the v3 preset, which redefine names such an app has already (`--accent`, `--border`, `--radius`,
