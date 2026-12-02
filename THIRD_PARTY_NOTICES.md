@@ -12,6 +12,8 @@ keep their own license files in `node_modules` and are not repeated here.
 | The /demo agents' cursor arrow, cursor curves and bezier solver | `apps/web/app/demo/stageshow.ts` | Stageshow, below |
 | Noto Sans KR, latin slice | `apps/web/app/fonts/` | SIL Open Font License 1.1, [`apps/web/app/fonts/OFL.txt`](apps/web/app/fonts/OFL.txt) |
 | The home page comparison pictures | `apps/web/public/compare/` | Taster's own example, below |
+| The Metricly example's dashboard charts and motion | `examples/metricly/after.html` | Finance Bento, below |
+| Newsreader and IBM Plex Sans, latin subsets | `examples/metricly/fonts/` | SIL Open Font License 1.1, [`examples/metricly/fonts/OFL-Newsreader.txt`](examples/metricly/fonts/OFL-Newsreader.txt) and [`examples/metricly/fonts/OFL-IBM-Plex-Sans.txt`](examples/metricly/fonts/OFL-IBM-Plex-Sans.txt) |
 | Code of conduct | `.github/CODE_OF_CONDUCT.md` | Adapted from the Contributor Covenant 2.1, credited in the file |
 
 ## Motiq
@@ -66,6 +68,43 @@ colors. The swarm, the timeline and the measuring are written for Taster. Nothin
 MIT License
 
 Copyright (c) 2026 Benji Taylor
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Finance Bento
+
+Source: Finance Bento by vasnev.art (Roman Vasnev), https://21st.dev/@romanvasnev/components/finance-bento, listed on
+21st.dev under the MIT License.
+License: MIT.
+
+Used for: the overview dashboard in `examples/metricly/after.html`, credited again in an HTML comment above the panel.
+Kept: the way the charts are drawn in plain DOM and SVG (a stacked stream, a mirrored waveform, a sparkline, rows of
+ticks, smoothed paths) and the staggered entrance motion with its easing. Changed: ported from a React component to plain
+SVG, CSS and script, mapped to the example's own numbers, and restyled to the rules: no gradient cards, glow, glass,
+dot matrix number, uppercase captions or Geist faces, white cells on hairlines, grey data tones and the brand color
+only as small points. No photo or avatar from the listing is used.
+
+```text
+MIT License
+
+Copyright (c) Roman Vasnev (vasnev.art)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
